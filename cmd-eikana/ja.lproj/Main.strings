@@ -57,7 +57,7 @@
 "5Vv-lz-BsD.title" = "Copy Style";
 
 /* Class = "NSMenuItem"; title = "About cmd-eikana"; ObjectID = "5kV-Vb-QxS"; */
-"5kV-Vb-QxS.title" = "About cmd-eikana";
+"5kV-Vb-QxS.title" = "cmd-eikana について";
 
 /* Class = "NSMenuItem"; title = "Redo"; ObjectID = "6dh-zS-Vam"; */
 "6dh-zS-Vam.title" = "Redo";

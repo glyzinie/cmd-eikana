@@ -23,29 +23,18 @@ class KeyMapping: NSObject {
     super.init()
   }
 
-  override init() {
-    input = KeyboardShortcut()
-    output = KeyboardShortcut()
-    self.enable = true
-    super.init()
+  override convenience init() {
+    self.init(input: KeyboardShortcut(), output: KeyboardShortcut())
   }
 
-  init?(dictionary: [AnyHashable: Any]) {
-    if let inputKeyDic = dictionary["input"] as? [AnyHashable: Any],
-      let inputKey = KeyboardShortcut(dictionary: inputKeyDic),
-      let outputKeyDic = dictionary["output"] as? [AnyHashable: Any],
-      let outputKey = KeyboardShortcut(dictionary: outputKeyDic),
+  convenience init?(dictionary: [AnyHashable: Any]) {
+    guard let inputData = dictionary["input"] as? [AnyHashable: Any],
+      let input = KeyboardShortcut(dictionary: inputData),
+      let outputData = dictionary["output"] as? [AnyHashable: Any],
+      let output = KeyboardShortcut(dictionary: outputData),
       let enable = dictionary["enable"] as? Bool
-    {
-
-      self.input = inputKey
-      self.output = outputKey
-      self.enable = enable
-
-      super.init()
-    } else {
-      return nil
-    }
+    else { return nil }
+    self.init(input: input, output: output, enable: enable)
   }
 
   convenience init?(legacyDictionary: [AnyHashable: Any]) {
@@ -62,5 +51,34 @@ class KeyMapping: NSObject {
       "output": output.toDictionary(),
       "enable": enable,
     ]
+  }
+
+  enum Field: String {
+    case input, output
+  }
+
+  // Main.storyboard の各項目の tag。タイトルは表示のみに使う。
+  enum Operation: Int {
+    case top = 1
+    case up = 2
+    case down = 3
+    case bottom = 4
+    case remove = 5
+
+    func apply(to mappings: inout [KeyMapping], row: Int) {
+      guard mappings.indices.contains(row) else { return }
+      let target: Int
+      switch self {
+      case .top: target = 0
+      case .up: target = max(0, row - 1)
+      case .down: target = min(mappings.count - 1, row + 1)
+      case .bottom: target = mappings.count - 1
+      case .remove:
+        mappings.remove(at: row)
+        return
+      }
+      let mapping = mappings.remove(at: row)
+      mappings.insert(mapping, at: target)
+    }
   }
 }

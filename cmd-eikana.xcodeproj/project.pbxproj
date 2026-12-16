@@ -22,15 +22,20 @@
 		6242D4BE1DA395AC00CA80DD /* KeyTextField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6242D4BD1DA395AC00CA80DD /* KeyTextField.swift */; };
 		624BF4CA1DD182F500A70E2C /* MediaKeyEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 624BF4C91DD182F500A70E2C /* MediaKeyEvent.swift */; };
 		627265F61D3CC84000703F85 /* KeyEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 627265F51D3CC84000703F85 /* KeyEvent.swift */; };
+		87AD31E45493711AC56B90A2 /* KeyRemapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87AD31E45493711AC56B90A1 /* KeyRemapper.swift */; };
 		628908EE1DADB0B6008EF46A /* KeyMapping.swift in Sources */ = {isa = PBXBuildFile; fileRef = 628908ED1DADB0B6008EF46A /* KeyMapping.swift */; };
+		87AD31E45493711AC56B90A4 /* MappingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87AD31E45493711AC56B90A3 /* MappingStore.swift */; };
 		6294281B1D387503001BD4E9 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6294281A1D387503001BD4E9 /* AppDelegate.swift */; };
+		87AD31E45493711AC56B90AA /* AboutPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87AD31E45493711AC56B90A9 /* AboutPanel.swift */; };
 		6294281D1D387503001BD4E9 /* ViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6294281C1D387503001BD4E9 /* ViewController.swift */; };
 		6294281F1D387503001BD4E9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6294281E1D387503001BD4E9 /* Assets.xcassets */; };
 		629428221D387503001BD4E9 /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 629428201D387503001BD4E9 /* Main.storyboard */; };
 		62BEA2A41DA739B6004409AE /* ShortcutsController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62BEA2A31DA739B6004409AE /* ShortcutsController.swift */; };
 		62D162E71D3B350B009C95B0 /* toggleLaunchAtStartup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62D162E61D3B350B009C95B0 /* toggleLaunchAtStartup.swift */; };
+		87AD31E45493711AC56B90A8 /* GeneralSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87AD31E45493711AC56B90A7 /* GeneralSettings.swift */; };
 		62FE51611DC70C5B0037B8D1 /* ExclusionAppsController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62FE51601DC70C5B0037B8D1 /* ExclusionAppsController.swift */; };
 		62FE51631DC75ECE0037B8D1 /* AppData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62FE51621DC75ECE0037B8D1 /* AppData.swift */; };
+		87AD31E45493711AC56B90A6 /* ApplicationList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87AD31E45493711AC56B90A5 /* ApplicationList.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -77,17 +82,22 @@
 		6242D4BD1DA395AC00CA80DD /* KeyTextField.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KeyTextField.swift; sourceTree = "<group>"; };
 		624BF4C91DD182F500A70E2C /* MediaKeyEvent.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MediaKeyEvent.swift; sourceTree = "<group>"; };
 		627265F51D3CC84000703F85 /* KeyEvent.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KeyEvent.swift; sourceTree = "<group>"; };
+		87AD31E45493711AC56B90A1 /* KeyRemapper.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KeyRemapper.swift; sourceTree = "<group>"; };
 		628908ED1DADB0B6008EF46A /* KeyMapping.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KeyMapping.swift; sourceTree = "<group>"; };
+		87AD31E45493711AC56B90A3 /* MappingStore.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MappingStore.swift; sourceTree = "<group>"; };
 		629428171D387503001BD4E9 /* cmd-eikana.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "cmd-eikana.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		6294281A1D387503001BD4E9 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		87AD31E45493711AC56B90A9 /* AboutPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutPanel.swift; sourceTree = "<group>"; };
 		6294281C1D387503001BD4E9 /* ViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewController.swift; sourceTree = "<group>"; };
 		6294281E1D387503001BD4E9 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		629428211D387503001BD4E9 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
 		629428231D387503001BD4E9 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		62BEA2A31DA739B6004409AE /* ShortcutsController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ShortcutsController.swift; sourceTree = "<group>"; };
 		62D162E61D3B350B009C95B0 /* toggleLaunchAtStartup.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = toggleLaunchAtStartup.swift; sourceTree = "<group>"; };
+		87AD31E45493711AC56B90A7 /* GeneralSettings.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GeneralSettings.swift; sourceTree = "<group>"; };
 		62FE51601DC70C5B0037B8D1 /* ExclusionAppsController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ExclusionAppsController.swift; sourceTree = "<group>"; };
 		62FE51621DC75ECE0037B8D1 /* AppData.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppData.swift; sourceTree = "<group>"; };
+		87AD31E45493711AC56B90A5 /* ApplicationList.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ApplicationList.swift; sourceTree = "<group>"; };
 		7472654B2EE2DEB600EA7BAD /* cmd-eikanaTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "cmd-eikanaTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -165,15 +175,20 @@
 			isa = PBXGroup;
 			children = (
 				6294281A1D387503001BD4E9 /* AppDelegate.swift */,
+				87AD31E45493711AC56B90A9 /* AboutPanel.swift */,
 				62A1B2C3D4E5F60718293A4F /* PermissionGuidePresenter.swift */,
 				62A1B2C3D4E5F60718293A4D /* PermissionsController.swift */,
 				62A1B2C3D4E5F60718293A4B /* Permission.swift */,
 				62D162E61D3B350B009C95B0 /* toggleLaunchAtStartup.swift */,
+				87AD31E45493711AC56B90A7 /* GeneralSettings.swift */,
 				627265F51D3CC84000703F85 /* KeyEvent.swift */,
+				87AD31E45493711AC56B90A1 /* KeyRemapper.swift */,
 				6242D4BB1DA2455D00CA80DD /* KeyboardShortcut.swift */,
 				624BF4C91DD182F500A70E2C /* MediaKeyEvent.swift */,
 				62FE51621DC75ECE0037B8D1 /* AppData.swift */,
+				87AD31E45493711AC56B90A5 /* ApplicationList.swift */,
 				628908ED1DADB0B6008EF46A /* KeyMapping.swift */,
+				87AD31E45493711AC56B90A3 /* MappingStore.swift */,
 				6294281E1D387503001BD4E9 /* Assets.xcassets */,
 				629428201D387503001BD4E9 /* Main.storyboard */,
 				620F5D651EA45B3300942FCC /* Localizable.strings */,
@@ -344,21 +359,26 @@
 			buildActionMask = 2147483647;
 			files = (
 				62FE51631DC75ECE0037B8D1 /* AppData.swift in Sources */,
+				87AD31E45493711AC56B90A6 /* ApplicationList.swift in Sources */,
 				62A1B2C3D4E5F60718293A50 /* PermissionGuidePresenter.swift in Sources */,
 				62A1B2C3D4E5F60718293A4E /* PermissionsController.swift in Sources */,
 				62A1B2C3D4E5F60718293A4C /* Permission.swift in Sources */,
 				62BEA2A41DA739B6004409AE /* ShortcutsController.swift in Sources */,
 				624BF4CA1DD182F500A70E2C /* MediaKeyEvent.swift in Sources */,
 				627265F61D3CC84000703F85 /* KeyEvent.swift in Sources */,
+				87AD31E45493711AC56B90A2 /* KeyRemapper.swift in Sources */,
 				620E47771DB3C6E9004A2664 /* MappingMenu.swift in Sources */,
 				6294281D1D387503001BD4E9 /* ViewController.swift in Sources */,
 				62D162E71D3B350B009C95B0 /* toggleLaunchAtStartup.swift in Sources */,
+				87AD31E45493711AC56B90A8 /* GeneralSettings.swift in Sources */,
 				62FE51611DC70C5B0037B8D1 /* ExclusionAppsController.swift in Sources */,
 				623E2E071DA60DA800AF163C /* PreferenceWindowController.swift in Sources */,
 				6242D4BE1DA395AC00CA80DD /* KeyTextField.swift in Sources */,
 				6242D4BC1DA2455D00CA80DD /* KeyboardShortcut.swift in Sources */,
 				628908EE1DADB0B6008EF46A /* KeyMapping.swift in Sources */,
+				87AD31E45493711AC56B90A4 /* MappingStore.swift in Sources */,
 				6294281B1D387503001BD4E9 /* AppDelegate.swift in Sources */,
+				87AD31E45493711AC56B90AA /* AboutPanel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -577,7 +597,9 @@
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				DEVELOPMENT_TEAM = U5W8UYE696;
+				CURRENT_PROJECT_VERSION = 20;
 				INFOPLIST_FILE = "cmd-eikana/Info.plist";
+				MARKETING_VERSION = 0.0.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -599,7 +621,9 @@
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				DEVELOPMENT_TEAM = U5W8UYE696;
+				CURRENT_PROJECT_VERSION = 20;
 				INFOPLIST_FILE = "cmd-eikana/Info.plist";
+				MARKETING_VERSION = 0.0.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",

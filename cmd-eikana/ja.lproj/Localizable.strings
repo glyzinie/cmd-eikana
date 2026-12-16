@@ -1,3 +1,8 @@
+"about.menu.title" = "cmd-eikana について";
+"about.website" = "Webサイト";
+"about.fork" = "フォーク元：";
+"about.original" = "オリジナル：";
+"permission.appLocation" = "実行中のアプリ：%@";
 "cancel" = "キャンセル";
 "permission.menu.title" = "権限…";
 "permission.openSettings" = "システム設定を開く";
@@ -6,7 +11,7 @@
 "permission.granted.title" = "権限は有効です";
 "permission.granted.informative" = "cmd-eikana は必要な権限を持っており、キーをリマップできます。";
 "permission.notGranted.title" = "権限が必要です";
-"permission.notGranted.informative" = "cmd-eikana がキーをリマップするには「システムとアプリの保護の上書き」の権限が必要です。\n\n1. 「システム設定」→「プライバシーとセキュリティ」→「システムとアプリの保護の上書き」を開きます。\n2. 「+」をクリックし、「最近のリクエスト」にある cmd-eikana を選択します。\n3. 「アプリを選択」ではなく「システム保護を上書き」（または「システムの保護を回避」）を選択し、警告を確認して許可します。\n\n「アプリを選択」や「最初に確認」では、システム全体のキー入力を取得・リマップできません。入力監視の項目にも表示される場合は、そちらでも cmd-eikana を許可してください。許可後に動作しない場合は cmd-eikana を再起動してください。";
+"permission.notGranted.informative" = "「プライバシーとセキュリティ」→「システムとアプリの保護の上書き」の「＋」から cmd-eikana を追加し、「システム保護を上書き」を選んでください。「アプリを選択」「最初に確認」では動作しません。\n\n更新後に動かない場合は、「システムとアプリの保護の上書き」と「入力監視」の両方で古い登録を「−」で削除し、下記のアプリを追加し直してから再起動してください。";
 "permission.limited.title" = "権限の範囲が不足しています";
 "permission.limited.informative" = "すべてのアプリを制御する権限がありません。「システム設定」→「プライバシーとセキュリティ」→「システムとアプリの保護の上書き」で cmd-eikana を削除し、再度「+」から追加して「システム保護を上書き」を選択してください。";
 "permission.pending.title" = "キーを送信できません";
@@ -14,7 +19,7 @@
 "permission.legacyAccessibility.title" = "アクセシビリティの許可が必要です";
 "permission.legacyAccessibility.informative" = "「システム設定」→「プライバシーとセキュリティ」→「アクセシビリティ」で cmd-eikana を許可してください。「入力監視」でも許可が必要です。";
 "permission.inputMonitoring.title" = "入力監視の許可が必要です";
-"permission.inputMonitoring.informative" = "「システム設定」→「プライバシーとセキュリティ」→「入力監視」で cmd-eikana を許可してください。";
+"permission.inputMonitoring.informative" = "「システム設定」→「プライバシーとセキュリティ」→「入力監視」で cmd-eikana を許可してください。更新後に許可済みと表示される場合は、古い登録を「−」で削除し、下記のアプリを「＋」から追加し直してください。";
 "permission.waitingForInput.title" = "キー入力を確認しています";
 "permission.waitingForInput.informative" = "通常の文字キーを押してから、もう一度「権限…」を開いてください。確認が完了しない場合は「入力監視」で cmd-eikana を許可してください。";
 "permission.monitoringFailed.title" = "キーの監視を開始できません";

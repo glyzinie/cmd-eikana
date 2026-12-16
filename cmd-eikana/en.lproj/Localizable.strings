@@ -1,3 +1,8 @@
+"about.menu.title" = "About cmd-eikana";
+"about.website" = "Website";
+"about.fork" = "Forked from:";
+"about.original" = "Original:";
+"permission.appLocation" = "Running copy: %@";
 "cancel" = "Cancel";
 "permission.menu.title" = "Permissions…";
 "permission.openSettings" = "Open System Settings";
@@ -6,7 +11,7 @@
 "permission.granted.title" = "Permission Granted";
 "permission.granted.informative" = "cmd-eikana has the required permission and is ready to remap keys.";
 "permission.notGranted.title" = "Permission Required";
-"permission.notGranted.informative" = "cmd-eikana needs “System & App Protection Override” permission to remap keys.\n\n1. Open System Settings > Privacy & Security > System & App Protection Override.\n2. Click + and select cmd-eikana (look under “Recently Requested”).\n3. Choose “Override System Protections” (not “Choose Apps”), then confirm the warnings.\n\n“Choose Apps” and “Ask First” cannot capture or remap keys system-wide. If Input Monitoring is also listed, allow cmd-eikana there as well. If it still does not work after granting, restart cmd-eikana.";
+"permission.notGranted.informative" = "In Privacy & Security > System & App Protection Override, click + and add cmd-eikana. Choose “Override System Protections” and confirm. “Choose Apps” and “Ask First” do not allow system-wide remapping.\n\nIf it stopped working after an update, remove the old entries in both System & App Protection Override and Input Monitoring. Add the copy below again and restart cmd-eikana.";
 "permission.limited.title" = "Permission Scope Is Too Limited";
 "permission.limited.informative" = "cmd-eikana does not have access to all apps. In System Settings > Privacy & Security > System & App Protection Override, remove cmd-eikana, then click + and add it again with “Override System Protections.”";
 "permission.pending.title" = "Cannot send key events";
@@ -14,7 +19,7 @@
 "permission.legacyAccessibility.title" = "Accessibility permission required";
 "permission.legacyAccessibility.informative" = "Allow cmd-eikana in System Settings > Privacy & Security > Accessibility. You also need to allow Input Monitoring.";
 "permission.inputMonitoring.title" = "Input Monitoring permission required";
-"permission.inputMonitoring.informative" = "Allow cmd-eikana in System Settings > Privacy & Security > Input Monitoring.";
+"permission.inputMonitoring.informative" = "Allow cmd-eikana in System Settings > Privacy & Security > Input Monitoring. If it already appears enabled after an update, remove the old entry with − and add the copy below with +.";
 "permission.waitingForInput.title" = "Waiting for keyboard input";
 "permission.waitingForInput.informative" = "Press a letter key, then open Permissions again. If this message persists, allow cmd-eikana in Input Monitoring.";
 "permission.monitoringFailed.title" = "Cannot start keyboard monitoring";

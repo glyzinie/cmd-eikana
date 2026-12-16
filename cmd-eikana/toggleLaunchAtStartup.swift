@@ -28,12 +28,12 @@ func shouldReregisterLaunchAtStartup(
 
 @MainActor
 final class LoginItem {
-  static let shared: LoginItem = {
+  static func live(defaults: UserDefaults) -> LoginItem {
     let service = SMAppService.loginItem(identifier: "net.cmd-eikana-helper")
     return LoginItem(
-      defaults: .standard, readStatus: { service.status },
+      defaults: defaults, readStatus: { service.status },
       register: { try service.register() }, unregister: { try service.unregister() })
-  }()
+  }
 
   private let defaults: UserDefaults
   private let readStatus: () -> SMAppService.Status

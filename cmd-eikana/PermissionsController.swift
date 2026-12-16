@@ -99,7 +99,8 @@ final class PermissionsController: NSObject {
       let alreadyWatching = watcher.isWatching
       if !alreadyWatching { receivedKeyboardEvent = false }
       if !alreadyWatching && !watcher.startWatching() {
-        status = .monitoringFailed
+        // フルコントロールだけで監視できなかった場合は、入力監視の設定へ案内する。
+        status = permissions.listenEventAccess ? .monitoringFailed : .inputMonitoring
       } else if !permissions.listenEventAccess && !receivedKeyboardEvent {
         // 27.3では入力監視の事前確認がfalseでも、フルコントロールで受信できる場合がある。
         status = .waitingForInput

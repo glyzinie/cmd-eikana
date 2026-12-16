@@ -10,7 +10,7 @@ title: cmd-eikana - Apple Silicon版
 
 macOSで左右のコマンドキーを単体で押したときに英数/かなを切り替えるユーティリティです。USキーボードでもJISキーボードの「英数」「かな」キーと同様の操作感を実現できます。
 
-本アプリケーションは [iMasanari/cmd-eikana](https://github.com/iMasanari/cmd-eikana) をApple Silicon向けにフォークしたものです。オリジナル版の詳細な説明は[公式サイト](https://ei-kana.appspot.com/)をご覧ください。
+本アプリケーションは [iMasanari 氏のオリジナル版](https://github.com/iMasanari/cmd-eikana)をもとにした [dominion525 版](https://github.com/dominion525/cmd-eikana) のフォークです。オリジナル版の詳細な説明は[公式サイト](https://ei-kana.appspot.com/)をご覧ください。
 
 ---
 
@@ -33,6 +33,8 @@ macOSで左右のコマンドキーを単体で押したときに英数/かな�
 ビルド成果物の保存期間は14日間です。成果物がない場合は、[ソースからのビルド手順](https://github.com/glyzinie/cmd-eikana#ビルド方法)をご覧ください。
 
 このビルドはアドホック署名で、Appleの公証を受けていません。[必要な権限と注意事項](https://github.com/glyzinie/cmd-eikana#必要な権限)を確認してからご利用ください。
+
+メニューの「cmd-eikana について」でビルド番号とコミットを確認できます。更新後にキーが切り替わらない場合は、[権限の再登録手順](https://github.com/glyzinie/cmd-eikana#更新後に許可済みなのに動かない場合)をご覧ください。
 
 ---
 

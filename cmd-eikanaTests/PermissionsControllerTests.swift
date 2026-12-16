@@ -88,6 +88,25 @@ struct PermissionsControllerTests {
     #expect(controller.status == .granted)
   }
 
+  @Test func failedTapWithoutListeningAccessOffersInputMonitoringAndRecovers() {
+    let fixture = PermissionFixture()
+    fixture.permissions.listenEventAccess = false
+    fixture.canStart = false
+    let controller = fixture.makeController()
+    defer { controller.stop() }
+    controller.start()
+    #expect(fixture.statuses == [.inputMonitoring])
+    #expect(controller.status.settingsPane == "Privacy_ListenEvent")
+    #expect(!fixture.isWatching)
+
+    fixture.permissions.listenEventAccess = true
+    fixture.canStart = true
+    controller.refresh()
+    #expect(fixture.isWatching)
+    #expect(controller.status == .granted)
+    #expect(fixture.starts == 2)
+  }
+
   @Test func permissionsChangeInvalidatesKeyboardEvidenceAndRecreatesTap() {
     let fixture = PermissionFixture()
     fixture.permissions.listenEventAccess = false

@@ -10,86 +10,71 @@
 
 import Cocoa
 
-@MainActor var shortcutList: [CGKeyCode: [KeyMapping]] = [:]
-
-@MainActor var keyMappingList: [KeyMapping] = []
-
-@MainActor
-func saveKeyMappings() {
-  UserDefaults.standard.set(keyMappingList.map { $0.toDictionary() }, forKey: "mappings")
-}
-
-@MainActor
-func keyMappingListToShortcutList() {
-  shortcutList = Dictionary(grouping: keyMappingList.filter(\.enable)) { $0.input.keyCode }
-}
-
 @objc(ShortcutsController)
 class ShortcutsController: NSViewController, NSTableViewDataSource, NSTableViewDelegate {
   @IBOutlet weak var tableView: NSTableView!
 
+  private var mappings: MappingStore?
+  private var recorder: ShortcutRecorder?
+
+  func configure(mappings: MappingStore, recorder: ShortcutRecorder) {
+    self.mappings = mappings
+    self.recorder = recorder
+    tableView?.reloadData()
+  }
+
   override func mouseDown(with event: NSEvent) {
-    activeKeyTextField?.blur()
+    recorder?.finish()
+  }
+
+  override func viewWillDisappear() {
+    recorder?.finish()
+    super.viewWillDisappear()
   }
 
   func numberOfRows(in tableView: NSTableView) -> Int {
-    return keyMappingList.count
+    mappings?.count ?? 0
   }
 
   func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView?
   {
-    let id = tableColumn!.identifier
+    guard let mappings, let id = tableColumn?.identifier,
+      let cell = tableView.makeView(withIdentifier: id, owner: nil) as? NSTableCellView
+    else { return nil }
 
-    if let cell = tableView.makeView(withIdentifier: id, owner: nil) as? NSTableCellView {
-      if id.rawValue == "input" || id.rawValue == "output" {
-        let value = id.rawValue == "input" ? keyMappingList[row].input : keyMappingList[row].output
-
-        let textField = cell.subviews[0] as! KeyTextField
-
-        textField.stringValue = value.toString()
-        textField.shortcut = value
-        textField.saveAddress = (row: row, id: id.rawValue)
-        textField.isAllowModifierOnly = id.rawValue == "input"
+    if let field = KeyMapping.Field(rawValue: id.rawValue),
+      let value = mappings.shortcut(at: row, for: field),
+      let editor = cell.subviews.first as? KeyTextField
+    {
+      editor.recorder = recorder
+      editor.field = field
+      editor.capture(value)
+      // セルは再利用されるので、作成時の行番号を保存しない。
+      editor.onCommit = { [weak tableView] sender, shortcut in
+        guard let tableView else { return }
+        mappings.setShortcut(shortcut, at: tableView.row(for: sender), for: field)
       }
-      if id.rawValue == "mapping-menu" {
-        let button = cell.subviews[0] as! MappingMenu
-
-        button.row = row
-
-        button.target = self
-        button.action = #selector(ShortcutsController.performMenuAction(_:))
-      }
-      if id.rawValue == "enable" {
-        let button = cell.subviews[0] as! NSButton
-
-        button.state = keyMappingList[row].enable ? .on : .off
-        button.tag = row
-        button.target = self
-        button.action = #selector(ShortcutsController.toggleEnable(_:))
-      }
-
-      return cell
+    } else if id.rawValue == "mapping-menu", let button = cell.subviews.first as? MappingMenu {
+      button.target = self
+      button.action = #selector(performMenuAction(_:))
+    } else if id.rawValue == "enable", let button = cell.subviews.first as? NSButton {
+      button.state = mappings.isEnabled(at: row) ? .on : .off
+      button.target = self
+      button.action = #selector(toggleEnable(_:))
     }
-    return nil
-  }
-  @objc func toggleEnable(_ sender: NSButton) {
-    keyMappingList[sender.tag].enable.toggle()
-    tableRreload()
+    return cell
   }
 
-  @objc func performMenuAction(_ sender: MappingMenu) {
-    guard let row = sender.row, let tag = sender.selectedItem?.tag,
-      let operation = MappingMenu.Operation(rawValue: tag)
-    else { return }
-    activeKeyTextField?.blur()
-    operation.apply(to: &keyMappingList, row: row)
-    tableRreload()
+  @objc private func toggleEnable(_ sender: NSButton) {
+    recorder?.finish()
+    mappings?.setEnabled(sender.state == .on, at: tableView.row(for: sender))
   }
 
-  func tableRreload() {
+  @objc private func performMenuAction(_ sender: MappingMenu) {
+    guard let operation = sender.selectedOperation else { return }
+    recorder?.finish()
+    mappings?.apply(operation, at: tableView.row(for: sender))
     tableView.reloadData()
-    keyMappingListToShortcutList()
-    saveKeyMappings()
   }
 
   @IBAction func quit(_ sender: AnyObject) {
@@ -97,7 +82,8 @@ class ShortcutsController: NSViewController, NSTableViewDataSource, NSTableViewD
   }
 
   @IBAction func addRow(_ sender: AnyObject) {
-    keyMappingList.append(KeyMapping())
-    tableRreload()
+    recorder?.finish()
+    mappings?.add()
+    tableView.reloadData()
   }
 }

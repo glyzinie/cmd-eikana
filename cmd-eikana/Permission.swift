@@ -18,10 +18,11 @@ enum KeyEventPermissionStatus: String {
   case waitingForInput
   case monitoringFailed
 
-  var settingsPane: String {
+  var settingsPane: String? {
     switch self {
+    case .granted, .monitoringFailed: return nil
     case .inputMonitoring, .waitingForInput: return "Privacy_ListenEvent"
-    default: return "Privacy_Accessibility"
+    case .notGranted, .limited, .pending, .legacyAccessibility: return "Privacy_Accessibility"
     }
   }
 }
@@ -49,12 +50,12 @@ struct KeyEventPermissions: Equatable {
 
 @MainActor
 enum PermissionSettingsOpener {
-  static func open(_ status: KeyEventPermissionStatus) {
+  static func open(_ pane: String) {
     let identifiers = [
       "com.apple.preference.security", "com.apple.settings.PrivacySecurity.extension",
     ]
     for identifier in identifiers {
-      let urlString = "x-apple.systempreferences:\(identifier)?\(status.settingsPane)"
+      let urlString = "x-apple.systempreferences:\(identifier)?\(pane)"
       if let url = URL(string: urlString), NSWorkspace.shared.open(url) { return }
     }
   }

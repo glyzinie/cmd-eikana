@@ -1,3 +1,4 @@
+import Cocoa
 import Testing
 
 @testable import cmd_eikana
@@ -44,5 +45,23 @@ struct PermissionTests {
     state.listenEventAccess = false
     #expect(state.missingPermission == nil)
     #expect(KeyEventPermissionStatus.waitingForInput.settingsPane == "Privacy_ListenEvent")
+  }
+
+  @MainActor
+  @Test func permissionGuideIdentifiesTheRunningCopyAndOffersRelevantSettings() {
+    _ = NSApplication.shared
+    let presenter = PermissionAlertPresenter()
+    let panes: [(KeyEventPermissionStatus, String?)] = [
+      (.granted, nil), (.monitoringFailed, nil),
+      (.notGranted, "Privacy_Accessibility"), (.legacyAccessibility, "Privacy_Accessibility"),
+      (.limited, "Privacy_Accessibility"), (.pending, "Privacy_Accessibility"),
+      (.inputMonitoring, "Privacy_ListenEvent"), (.waitingForInput, "Privacy_ListenEvent"),
+    ]
+    for (status, pane) in panes {
+      let alert = presenter.makeAlert(status: status)
+      #expect(alert.informativeText.contains(Bundle.main.bundleURL.path))
+      #expect(status.settingsPane == pane)
+      #expect(alert.buttons.count == (pane == nil ? 1 : 2))
+    }
   }
 }

@@ -5,11 +5,19 @@ import Testing
 
 @MainActor
 private final class EventRecorder {
+  private let storage = TestDefaults()
+  let mappings: MappingStore
+  let applications: ApplicationList
+  let recorder = ShortcutRecorder()
   let handler: KeyEvent
   var posted: [CGEvent] = []
 
-  init(_ mappings: [KeyMapping]) {
-    handler = KeyEvent { code in mappings.filter { $0.input.keyCode == code } }
+  init(_ rules: [KeyMapping]) {
+    let defaults = storage.defaults
+    defaults.set(rules.map { $0.toDictionary() }, forKey: "mappings")
+    mappings = MappingStore(defaults: defaults)
+    applications = ApplicationList(defaults: defaults)
+    handler = KeyEvent(mappings: mappings, applications: applications, recorder: recorder)
   }
 
   @discardableResult
@@ -39,7 +47,6 @@ private final class EventRecorder {
 }
 
 @MainActor
-@Suite(.serialized)
 struct KeyEventTests {
   private func mapping(_ code: CGKeyCode, _ output: CGKeyCode, _ flags: CGEventFlags = [])
     -> KeyMapping
@@ -108,7 +115,7 @@ struct KeyEventTests {
     events.key(55, .flagsChanged, .maskCommand)
     let down = try #require(events.key(8, .keyDown, .maskCommand))
     events.key(55, .flagsChanged)
-    rule.output.keyCode = 31
+    events.mappings.setShortcut(KeyboardShortcut(keyCode: 31), at: 0, for: .output)
     let repeated = try #require(events.key(8, .keyDown, repeating: true))
     let up = try #require(events.key(8, .keyUp))
     #expect([down, repeated, up].map { KeyboardShortcut($0).keyCode } == [9, 9, 9])
@@ -116,6 +123,9 @@ struct KeyEventTests {
     #expect(up.type == .keyUp)
     let next = try #require(events.key(8, .keyDown))
     #expect(KeyboardShortcut(next).keyCode == 8)
+    events.key(8, .keyUp)
+    let updated = try #require(events.key(8, .keyDown, .maskCommand))
+    #expect(KeyboardShortcut(updated).keyCode == 31)
   }
 
   @Test func unmatchedPressDoesNotGetConvertedOnRelease() throws {
@@ -138,14 +148,12 @@ struct KeyEventTests {
 
   @Test func activeFieldConsumesReleaseEvenAfterEditingEnds() {
     _ = NSApplication.shared
-    let saved = activeKeyTextField
-    defer { activeKeyTextField = saved }
     let events = EventRecorder([mapping(0, 1)])
     let field = KeyTextField(frame: .zero)
-    activeKeyTextField = field
+    events.recorder.begin(field)
     #expect(events.key(0, .keyDown) == nil)
     #expect(field.shortcut?.keyCode == 0)
-    activeKeyTextField = nil
+    events.recorder.end(field)
     #expect(events.key(0, .keyUp) == nil)
   }
 
@@ -172,10 +180,9 @@ struct KeyEventTests {
   }
 
   @Test func appChangeRespectsExclusionAndExistingPress() throws {
-    let saved = exclusionAppsDict
-    defer { exclusionAppsDict = saved }
-    exclusionAppsDict = ["test.excluded": "Excluded"]
     let events = EventRecorder([mapping(0, 1)])
+    events.applications.remember(id: "test.excluded", name: "Excluded")
+    events.applications.setExcluded(true, at: 0)
     events.key(0, .keyDown)
     events.handler.updateActiveApp(id: "test.excluded", name: nil)
     let up = try #require(events.key(0, .keyUp))
@@ -183,7 +190,7 @@ struct KeyEventTests {
     let pass = try #require(events.key(0, .keyDown))
     #expect(KeyboardShortcut(pass).keyCode == 0)
     events.key(0, .keyUp)
-    exclusionAppsDict = [:]
+    events.applications.setExcluded(false, at: 0)
     let down = try #require(events.key(0, .keyDown))
     #expect(KeyboardShortcut(down).keyCode == 1)
   }
@@ -194,5 +201,48 @@ struct KeyEventTests {
     events.handler.stopWatching()
     events.key(55, .flagsChanged)
     #expect(events.posted.isEmpty)
+  }
+
+  @Test func switchToAnotherAppCancelsPendingModifierEvenWhenBothAppsAreAllowed() {
+    let events = EventRecorder([mapping(55, 102)])
+    events.handler.updateActiveApp(id: "first", name: "First")
+    events.key(55, .flagsChanged, .maskCommand)
+    events.handler.updateActiveApp(id: "second", name: "Second")
+    events.key(55, .flagsChanged)
+    #expect(events.posted.isEmpty)
+    #expect(events.applications.item(at: 0)?.id == "second")
+  }
+
+  @Test func outputFieldSkipsModifierAndMediaKeysButRecordsNormalShortcuts() {
+    _ = NSApplication.shared
+    let events = EventRecorder([mapping(55, 102)])
+    let field = KeyTextField(frame: .zero)
+    field.field = .output
+    events.recorder.begin(field)
+    #expect(events.key(55, .flagsChanged, .maskCommand) != nil)
+    #expect(events.volumeUp(down: true) == nil)
+    #expect(events.volumeUp(down: false) == nil)
+    #expect(field.shortcut == nil)
+    #expect(events.key(8, .keyDown, .maskCommand) == nil)
+    #expect(field.stringValue == "⌘C")
+    events.recorder.finish()
+    #expect(events.key(8, .keyDown, repeating: true) == nil)
+    #expect(events.key(8, .keyUp) == nil)
+    #expect(events.key(55, .flagsChanged) != nil)
+    #expect(events.posted.isEmpty)
+  }
+
+  @Test func disabledTapClearsHeldKeysAndPendingModifier() throws {
+    let events = EventRecorder([mapping(8, 9), mapping(55, 102)])
+    for type in [CGEventType.tapDisabledByTimeout, .tapDisabledByUserInput] {
+      let event = try #require(events.key(8, .keyDown))
+      _ = events.handler.handle(type: type, event: event) { events.posted.append($0) }
+      let up = try #require(events.key(8, .keyUp))
+      #expect(KeyboardShortcut(up).keyCode == 8)
+      events.key(55, .flagsChanged, .maskCommand)
+      _ = events.handler.handle(type: type, event: event) { events.posted.append($0) }
+      events.key(55, .flagsChanged)
+      #expect(events.posted.isEmpty)
+    }
   }
 }

@@ -16,6 +16,8 @@ class ViewController: NSViewController {
   @IBOutlet weak var showIcon: NSButton!
   @IBOutlet weak var lunchAtStartup: NSButton!
 
+  var settings: GeneralSettings?
+
   private let loginMessage = NSTextField(wrappingLabelWithString: "")
   private lazy var settingsButton = NSButton(
     title: NSLocalizedString("login.openSettings", comment: "Open Login Items"),
@@ -23,7 +25,6 @@ class ViewController: NSViewController {
 
   override func viewDidLoad() {
     super.viewDidLoad()
-    showIcon.state = UserDefaults.standard.bool(forKey: "showIcon") ? .on : .off
 
     loginMessage.textColor = .secondaryLabelColor
     loginMessage.translatesAutoresizingMaskIntoConstraints = false
@@ -44,12 +45,14 @@ class ViewController: NSViewController {
 
   override func viewWillAppear() {
     super.viewWillAppear()
-    displayLoginItem(LoginItem.shared.refresh())
+    guard let settings else { return }
+    showIcon.state = settings.showIcon ? .on : .off
+    displayLoginItem(settings.loginItem.refresh())
   }
 
   @objc private func applicationDidBecomeActive(_ notification: Notification) {
-    guard view.window?.isVisible == true else { return }
-    displayLoginItem(LoginItem.shared.refresh())
+    guard view.window?.isVisible == true, let settings else { return }
+    displayLoginItem(settings.loginItem.refresh())
   }
 
   private func displayLoginItem(_ status: SMAppService.Status) {
@@ -60,7 +63,7 @@ class ViewController: NSViewController {
       loginMessage.stringValue = NSLocalizedString("login.approval", comment: "Login item approval")
     default:
       lunchAtStartup.state = status == .enabled ? .on : .off
-      if let error = LoginItem.shared.lastError {
+      if let error = settings?.loginItem.lastError {
         let message = NSLocalizedString("login.failed", comment: "Failed to change login item")
         loginMessage.stringValue = "\(message) \(error)"
       } else {
@@ -75,12 +78,12 @@ class ViewController: NSViewController {
   }
 
   @IBAction func clickShowIcon(_ sender: AnyObject) {
-    statusItem.isVisible = showIcon.state == .on
-    UserDefaults.standard.set(statusItem.isVisible, forKey: "showIcon")
+    settings?.showIcon = showIcon.state == .on
   }
 
   @IBAction func clickLunchAtStartup(_ sender: AnyObject) {
+    guard let settings else { return }
     let enable = !lunchAtStartup.allowsMixedState && lunchAtStartup.state == .on
-    displayLoginItem(LoginItem.shared.setEnabled(enable))
+    displayLoginItem(settings.loginItem.setEnabled(enable))
   }
 }

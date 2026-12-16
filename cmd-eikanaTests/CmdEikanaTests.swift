@@ -60,55 +60,47 @@ struct CmdEikanaTests {
 
 @MainActor
 struct LoginItemTests {
-  private func withDefaults(_ run: (UserDefaults) -> Void) {
-    let name = "net.cmd-eikanaTests.\(UUID().uuidString)"
-    let defaults = UserDefaults(suiteName: name)!
-    defer { defaults.removePersistentDomain(forName: name) }
-    run(defaults)
-  }
+  private let storage = TestDefaults()
 
   @Test func failedAutoRegistrationDoesNotSaveEnabled() {
-    withDefaults { defaults in
-      var attempts = 0
-      let item = LoginItem(
-        defaults: defaults, readStatus: { .notRegistered },
-        register: {
-          attempts += 1
-          throw CocoaError(.fileNoSuchFile)
-        }, unregister: {})
-      item.configureAtLaunch(currentVersion: "1")
-      #expect(attempts == 1)
-      #expect(item.lastError != nil)
-      #expect(!defaults.bool(forKey: "lunchAtStartup"))
-    }
+    let defaults = storage.defaults
+    var attempts = 0
+    let item = LoginItem(
+      defaults: defaults, readStatus: { .notRegistered },
+      register: {
+        attempts += 1
+        throw CocoaError(.fileNoSuchFile)
+      }, unregister: {})
+    item.configureAtLaunch(currentVersion: "1")
+    #expect(attempts == 1)
+    #expect(item.lastError != nil)
+    #expect(!defaults.bool(forKey: "lunchAtStartup"))
   }
 
   @Test func approvalAndExternalChangesFollowSystemState() {
-    withDefaults { defaults in
-      var state = SMAppService.Status.notRegistered
-      let item = LoginItem(
-        defaults: defaults, readStatus: { state },
-        register: { state = .requiresApproval }, unregister: { state = .notRegistered })
-      let pending = item.setEnabled(true)
-      #expect(pending == .requiresApproval)
-      #expect(!defaults.bool(forKey: "lunchAtStartup"))
-      state = .enabled
-      item.refresh()
-      #expect(defaults.bool(forKey: "lunchAtStartup"))
-      item.setEnabled(false)
-      #expect(state == .notRegistered)
-      #expect(!defaults.bool(forKey: "lunchAtStartup"))
-    }
+    let defaults = storage.defaults
+    var state = SMAppService.Status.notRegistered
+    let item = LoginItem(
+      defaults: defaults, readStatus: { state },
+      register: { state = .requiresApproval }, unregister: { state = .notRegistered })
+    let pending = item.setEnabled(true)
+    #expect(pending == .requiresApproval)
+    #expect(!defaults.bool(forKey: "lunchAtStartup"))
+    state = .enabled
+    item.refresh()
+    #expect(defaults.bool(forKey: "lunchAtStartup"))
+    item.setEnabled(false)
+    #expect(state == .notRegistered)
+    #expect(!defaults.bool(forKey: "lunchAtStartup"))
   }
 
   @Test func failedUnregisterKeepsEnabledState() {
-    withDefaults { defaults in
-      let item = LoginItem(
-        defaults: defaults, readStatus: { .enabled }, register: {},
-        unregister: { throw CocoaError(.fileWriteNoPermission) })
-      item.setEnabled(false)
-      #expect(defaults.bool(forKey: "lunchAtStartup"))
-      #expect(item.lastError != nil)
-    }
+    let defaults = storage.defaults
+    let item = LoginItem(
+      defaults: defaults, readStatus: { .enabled }, register: {},
+      unregister: { throw CocoaError(.fileWriteNoPermission) })
+    item.setEnabled(false)
+    #expect(defaults.bool(forKey: "lunchAtStartup"))
+    #expect(item.lastError != nil)
   }
 }

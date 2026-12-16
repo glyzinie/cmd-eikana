@@ -1,0 +1,133 @@
+//
+//  KeyRemapper.swift
+//  cmd-eikana
+//
+//  MIT License
+//  Copyright (c) 2016 iMasanari
+//  Copyright (c) 2025 Dominion525
+//  Copyright (c) 2026 Wis
+//
+
+import CoreGraphics
+
+/// 1 回の押下から解放までの状態を管理する。イベントの取得・送出や画面操作は行わない。
+struct KeyRemapper {
+  enum Phase {
+    case down, repeated, up, flagsChanged
+
+    static func key(down: Bool, repeating: Bool) -> Self {
+      guard down else { return .up }
+      return repeating ? .repeated : .down
+    }
+  }
+
+  enum Mode {
+    case normal, excluded, recording
+  }
+
+  enum Action: Equatable {
+    case passThrough
+    case suppress
+    case record
+    // 押下時の変換先を保持し、リピート・解放時の修飾フラグに同じ差分を適用する。
+    case remap(CGKeyCode, removing: CGEventFlags, adding: CGEventFlags)
+
+    func output(flags: CGEventFlags) -> KeyboardShortcut? {
+      guard case .remap(let code, let removing, let adding) = self else { return nil }
+      return KeyboardShortcut(keyCode: code, flags: flags.subtracting(removing).union(adding))
+    }
+  }
+
+  private var pressedKeys: [CGKeyCode: Action] = [:]
+  private var pressedModifiers: Set<CGKeyCode> = []
+  private var pendingTap: (code: CGKeyCode, action: Action)?
+
+  mutating func cancelTap() {
+    pendingTap = nil
+  }
+
+  mutating func handle(
+    _ shortcut: KeyboardShortcut, phase: Phase, mode: Mode, bindings: KeyBindings
+  ) -> Action {
+    if phase == .flagsChanged {
+      return modifierAction(shortcut, mode: mode, bindings: bindings)
+    }
+
+    cancelTap()
+    let code = shortcut.keyCode
+    if phase == .up { return pressedKeys.removeValue(forKey: code) ?? .passThrough }
+    if phase == .repeated { return pressedKeys[code] ?? .passThrough }
+
+    switch mode {
+    case .excluded:
+      pressedKeys[code] = nil
+      return .passThrough
+    case .recording:
+      // 編集が先に終わっても、このキーのリピートと解放はアプリに渡さない。
+      pressedKeys[code] = .suppress
+      return .record
+    case .normal:
+      let action = bindings.action(for: shortcut)
+      pressedKeys[code] = action
+      return action
+    }
+  }
+
+  private mutating func modifierAction(
+    _ shortcut: KeyboardShortcut, mode: Mode, bindings: KeyBindings
+  ) -> Action {
+    let prior = pendingTap
+    cancelTap()
+    let code = shortcut.keyCode
+    guard let mask = KeyboardShortcut.modifierMasks[code] else { return .passThrough }
+
+    // 左右で同じフラグを共有するため、片方だけを離した場合も記録から判定する。
+    let wasPressed = pressedModifiers.remove(code) != nil
+    if !shortcut.flags.contains(mask) || wasPressed {
+      guard let prior, prior.code == code, mode == .normal else { return .passThrough }
+      return prior.action
+    }
+
+    let sameModifierHeld = pressedModifiers.contains { KeyboardShortcut.modifierMasks[$0] == mask }
+    pressedModifiers.insert(code)
+    if mode == .recording { return .record }
+    guard mode == .normal, pressedKeys.isEmpty, !sameModifierHeld else { return .passThrough }
+    pendingTap = (code, bindings.action(for: shortcut, modifierTap: true))
+    return .passThrough
+  }
+}
+
+/// 設定変更時に有効な行だけをキーコード別にまとめる。編集可能なモデルへの参照は残さない。
+struct KeyBindings {
+  private struct Rule {
+    let required: CGEventFlags
+    let action: KeyRemapper.Action
+  }
+
+  private var byCode: [CGKeyCode: [Rule]] = [:]
+
+  init(_ mappings: [KeyMapping]) {
+    for mapping in mappings where mapping.enable {
+      let input = mapping.input
+      let output = mapping.output
+      let action: KeyRemapper.Action
+      if output.keyCode == KeyboardShortcut.disabledKeyCode {
+        action = .suppress
+      } else {
+        action = .remap(output.keyCode, removing: input.flags, adding: output.flags)
+      }
+      byCode[input.keyCode, default: []].append(Rule(required: input.modifiers, action: action))
+    }
+  }
+
+  func action(for shortcut: KeyboardShortcut, modifierTap: Bool = false) -> KeyRemapper.Action {
+    guard let rules = byCode[shortcut.keyCode] else { return .passThrough }
+    let held = shortcut.modifiers
+    for rule in rules where held.isSuperset(of: rule.required) {
+      // 修飾キー単押しでは、明示した組み合わせ以外は通す。Caps Lockのロック状態は許容する。
+      if modifierTap && !held.subtracting(rule.required).isSubset(of: .maskAlphaShift) { continue }
+      return rule.action
+    }
+    return .passThrough
+  }
+}

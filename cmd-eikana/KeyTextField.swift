@@ -10,14 +10,39 @@
 
 import Cocoa
 
-@MainActor var activeKeyTextField: KeyTextField?
+/// 設定ウインドウごとに編集中の欄を追跡する。破棄されたセルは保持しない。
+@MainActor
+final class ShortcutRecorder {
+  private weak var activeField: KeyTextField?
+
+  var isRecording: Bool { activeField != nil }
+
+  func begin(_ field: KeyTextField) {
+    activeField = field
+  }
+
+  func end(_ field: KeyTextField) {
+    if activeField === field { activeField = nil }
+  }
+
+  func record(_ shortcut: KeyboardShortcut, inputOnly: Bool) {
+    guard let activeField, !inputOnly || activeField.field == .input else { return }
+    activeField.capture(shortcut)
+  }
+
+  func finish() {
+    guard let activeField else { return }
+    activeField.window?.makeFirstResponder(nil)
+    end(activeField)
+  }
+}
 
 @objc(KeyTextField)
 class KeyTextField: NSComboBox {
-  /// Custom delegate with other methods than NSTextFieldDelegate.
-  var shortcut: KeyboardShortcut?
-  var saveAddress: (row: Int, id: String)?
-  var isAllowModifierOnly = true
+  weak var recorder: ShortcutRecorder?
+  var field: KeyMapping.Field = .input
+  var onCommit: ((KeyTextField, KeyboardShortcut) -> Void)?
+  private(set) var shortcut: KeyboardShortcut?
 
   func capture(_ value: KeyboardShortcut) {
     shortcut = value
@@ -26,71 +51,50 @@ class KeyTextField: NSComboBox {
 
   override func becomeFirstResponder() -> Bool {
     let became = super.becomeFirstResponder()
-    if became {
-      activeKeyTextField = self
-    }
+    if became { recorder?.begin(self) }
     return became
   }
 
   override func textDidEndEditing(_ obj: Notification) {
     super.textDidEndEditing(obj)
+    recorder?.end(self)
+    guard let value = Self.preset(named: stringValue) ?? shortcut else {
+      stringValue = ""
+      return
+    }
+    capture(value)
+    onCommit?(self, value)
+  }
 
-    switch self.stringValue {
+  private static func preset(named name: String) -> KeyboardShortcut? {
+    switch name {
     case "英数", "Eisuu":
-      shortcut = KeyboardShortcut(keyCode: 102)
+      return KeyboardShortcut(keyCode: 102)
     case "かな", "Kana":
-      shortcut = KeyboardShortcut(keyCode: 104)
+      return KeyboardShortcut(keyCode: 104)
     case "⇧かな", "Shift-Kana":
-      shortcut = KeyboardShortcut(keyCode: 104, flags: CGEventFlags.maskShift)
+      return KeyboardShortcut(keyCode: 104, flags: .maskShift)
     case "前の入力ソースを選択", "select the previous input source",
       "Select the previous input source":
-      if let symbolichotkeys = UserDefaults(suiteName: "com.apple.symbolichotkeys.plist")?.object(
-        forKey: "AppleSymbolicHotKeys") as? NSDictionary,
-        let parameters = symbolichotkeys.value(forKeyPath: "60.value.parameters") as? [Int],
-        parameters.count >= 3, let code = CGKeyCode(exactly: parameters[1]),
-        let flags = UInt64(exactly: parameters[2])
-      {
-        shortcut = KeyboardShortcut(keyCode: code, flags: CGEventFlags(rawValue: flags))
-      }
+      return systemShortcut("60")
     case "入力メニューの次のソースを選択", "select next source in input menu",
       "Select next source in input menu":
-      if let symbolichotkeys = UserDefaults(suiteName: "com.apple.symbolichotkeys.plist")?.object(
-        forKey: "AppleSymbolicHotKeys") as? NSDictionary,
-        let parameters = symbolichotkeys.value(forKeyPath: "61.value.parameters") as? [Int],
-        parameters.count >= 3, let code = CGKeyCode(exactly: parameters[1]),
-        let flags = UInt64(exactly: parameters[2])
-      {
-        shortcut = KeyboardShortcut(keyCode: code, flags: CGEventFlags(rawValue: flags))
-      }
+      return systemShortcut("61")
     case "Disable", "無効":
-      shortcut = KeyboardShortcut(keyCode: CGKeyCode(999))
+      return KeyboardShortcut(keyCode: KeyboardShortcut.disabledKeyCode)
     default:
-      break
-    }
-
-    if let shortcut = shortcut {
-      self.stringValue = shortcut.toString()
-
-      if let saveAddress = saveAddress {
-        if saveAddress.id == "input" {
-          keyMappingList[saveAddress.row].input = shortcut
-        } else {
-          keyMappingList[saveAddress.row].output = shortcut
-        }
-        keyMappingListToShortcutList()
-      }
-    } else {
-      self.stringValue = ""
-    }
-
-    saveKeyMappings()
-
-    if activeKeyTextField == self {
-      activeKeyTextField = nil
+      return nil
     }
   }
-  func blur() {
-    self.window?.makeFirstResponder(nil)
-    activeKeyTextField = nil
+
+  private static func systemShortcut(_ id: String) -> KeyboardShortcut? {
+    let defaults = UserDefaults(suiteName: "com.apple.symbolichotkeys.plist")
+    guard let shortcuts = defaults?.dictionary(forKey: "AppleSymbolicHotKeys"),
+      let entry = shortcuts[id] as? [String: Any],
+      let value = entry["value"] as? [String: Any],
+      let parameters = value["parameters"] as? [Int], parameters.count >= 3,
+      let code = CGKeyCode(exactly: parameters[1]), let flags = UInt64(exactly: parameters[2])
+    else { return nil }
+    return KeyboardShortcut(keyCode: code, flags: CGEventFlags(rawValue: flags))
   }
 }

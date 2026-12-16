@@ -81,33 +81,32 @@ class KeyboardShortcut: NSObject {
     return flagString + key
   }
 
-  func isCommandDown() -> Bool {
-    return self.flags.rawValue & CGEventFlags.maskCommand.rawValue != 0 && keyCode != 54
-      && keyCode != 55
+  // 設定ファイルでは通常のキーコードと同じ欄に無効化とメディアキーも保存する。
+  static let disabledKeyCode: CGKeyCode = 999
+  static let mediaKeyOffset: CGKeyCode = 1000
+  static let modifierMasks: [CGKeyCode: CGEventFlags] = [
+    54: .maskCommand, 55: .maskCommand,
+    56: .maskShift, 60: .maskShift,
+    59: .maskControl, 62: .maskControl,
+    58: .maskAlternate, 61: .maskAlternate,
+    63: .maskSecondaryFn, 57: .maskAlphaShift,
+  ]
+
+  private static let supportedModifiers = modifierMasks.values.reduce(CGEventFlags()) {
+    $0.union($1)
   }
 
-  func isShiftDown() -> Bool {
-    return self.flags.rawValue & CGEventFlags.maskShift.rawValue != 0 && keyCode != 56
-      && keyCode != 60
+  // 押したキー自身のフラグとデバイス固有のビットは表示・照合の対象外。
+  var modifiers: CGEventFlags {
+    flags.intersection(Self.supportedModifiers).subtracting(Self.modifierMasks[keyCode] ?? [])
   }
 
-  func isControlDown() -> Bool {
-    return self.flags.rawValue & CGEventFlags.maskControl.rawValue != 0 && keyCode != 59
-      && keyCode != 62
-  }
-
-  func isAlternateDown() -> Bool {
-    return self.flags.rawValue & CGEventFlags.maskAlternate.rawValue != 0 && keyCode != 58
-      && keyCode != 61
-  }
-
-  func isSecondaryFnDown() -> Bool {
-    return self.flags.rawValue & CGEventFlags.maskSecondaryFn.rawValue != 0 && keyCode != 63
-  }
-
-  func isCapslockDown() -> Bool {
-    return self.flags.rawValue & CGEventFlags.maskAlphaShift.rawValue != 0 && keyCode != 57
-  }
+  func isCommandDown() -> Bool { modifiers.contains(.maskCommand) }
+  func isShiftDown() -> Bool { modifiers.contains(.maskShift) }
+  func isControlDown() -> Bool { modifiers.contains(.maskControl) }
+  func isAlternateDown() -> Bool { modifiers.contains(.maskAlternate) }
+  func isSecondaryFnDown() -> Bool { modifiers.contains(.maskSecondaryFn) }
+  func isCapslockDown() -> Bool { modifiers.contains(.maskAlphaShift) }
 
   func event(keyDown: Bool) -> CGEvent? {
     let event = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: keyDown)
@@ -116,21 +115,11 @@ class KeyboardShortcut: NSObject {
   }
 
   func isCover(_ shortcut: KeyboardShortcut) -> Bool {
-    if shortcut.isCommandDown() && !self.isCommandDown()
-      || shortcut.isShiftDown() && !self.isShiftDown()
-      || shortcut.isControlDown() && !self.isControlDown()
-      || shortcut.isAlternateDown() && !self.isAlternateDown()
-      || shortcut.isSecondaryFnDown() && !self.isSecondaryFnDown()
-      || shortcut.isCapslockDown() && !self.isCapslockDown()
-    {
-      return false
-    }
-
-    return true
+    modifiers.isSuperset(of: shortcut.modifiers)
   }
 }
 
-let keyCodeDictionary: [CGKeyCode: String] = [
+private let keyCodeDictionary: [CGKeyCode: String] = [
   0: "A",
   1: "S",
   2: "D",
@@ -257,28 +246,27 @@ let keyCodeDictionary: [CGKeyCode: String] = [
   145: "BRIGHTNESS_DOWN",
   160: "Expose_All",
 
-  // media key (bata)
-  999: "Disable",
-  1000 + UInt16(NX_KEYTYPE_SOUND_UP): "Sound_up",
-  1000 + UInt16(NX_KEYTYPE_SOUND_DOWN): "Sound_down",
-  1000 + UInt16(NX_KEYTYPE_BRIGHTNESS_UP): "Brightness_up",
-  1000 + UInt16(NX_KEYTYPE_BRIGHTNESS_DOWN): "Brightness_down",
-  1000 + UInt16(NX_KEYTYPE_CAPS_LOCK): "CapsLock",
-  1000 + UInt16(NX_KEYTYPE_HELP): "HELP",
-  1000 + UInt16(NX_POWER_KEY): "PowerKey",
-  1000 + UInt16(NX_KEYTYPE_MUTE): "mute",
-  1000 + UInt16(NX_KEYTYPE_NUM_LOCK): "NUM_LOCK",
-  1000 + UInt16(NX_KEYTYPE_CONTRAST_UP): "CONTRAST_UP",
-  1000 + UInt16(NX_KEYTYPE_CONTRAST_DOWN): "CONTRAST_DOWN",
-  1000 + UInt16(NX_KEYTYPE_LAUNCH_PANEL): "LAUNCH_PANEL",
-  1000 + UInt16(NX_KEYTYPE_EJECT): "EJECT",
-  1000 + UInt16(NX_KEYTYPE_VIDMIRROR): "VIDMIRROR",
-  1000 + UInt16(NX_KEYTYPE_PLAY): "Play",
-  1000 + UInt16(NX_KEYTYPE_NEXT): "NEXT",
-  1000 + UInt16(NX_KEYTYPE_PREVIOUS): "PREVIOUS",
-  1000 + UInt16(NX_KEYTYPE_FAST): "Fast",
-  1000 + UInt16(NX_KEYTYPE_REWIND): "Rewind",
-  1000 + UInt16(NX_KEYTYPE_ILLUMINATION_UP): "Illumination_up",
-  1000 + UInt16(NX_KEYTYPE_ILLUMINATION_DOWN): "Illumination_down",
-  1000 + UInt16(NX_KEYTYPE_ILLUMINATION_TOGGLE): "ILLUMINATION_TOGGLE",
+  KeyboardShortcut.disabledKeyCode: "Disable",
+  KeyboardShortcut.mediaKeyOffset + UInt16(NX_KEYTYPE_SOUND_UP): "Sound_up",
+  KeyboardShortcut.mediaKeyOffset + UInt16(NX_KEYTYPE_SOUND_DOWN): "Sound_down",
+  KeyboardShortcut.mediaKeyOffset + UInt16(NX_KEYTYPE_BRIGHTNESS_UP): "Brightness_up",
+  KeyboardShortcut.mediaKeyOffset + UInt16(NX_KEYTYPE_BRIGHTNESS_DOWN): "Brightness_down",
+  KeyboardShortcut.mediaKeyOffset + UInt16(NX_KEYTYPE_CAPS_LOCK): "CapsLock",
+  KeyboardShortcut.mediaKeyOffset + UInt16(NX_KEYTYPE_HELP): "HELP",
+  KeyboardShortcut.mediaKeyOffset + UInt16(NX_POWER_KEY): "PowerKey",
+  KeyboardShortcut.mediaKeyOffset + UInt16(NX_KEYTYPE_MUTE): "mute",
+  KeyboardShortcut.mediaKeyOffset + UInt16(NX_KEYTYPE_NUM_LOCK): "NUM_LOCK",
+  KeyboardShortcut.mediaKeyOffset + UInt16(NX_KEYTYPE_CONTRAST_UP): "CONTRAST_UP",
+  KeyboardShortcut.mediaKeyOffset + UInt16(NX_KEYTYPE_CONTRAST_DOWN): "CONTRAST_DOWN",
+  KeyboardShortcut.mediaKeyOffset + UInt16(NX_KEYTYPE_LAUNCH_PANEL): "LAUNCH_PANEL",
+  KeyboardShortcut.mediaKeyOffset + UInt16(NX_KEYTYPE_EJECT): "EJECT",
+  KeyboardShortcut.mediaKeyOffset + UInt16(NX_KEYTYPE_VIDMIRROR): "VIDMIRROR",
+  KeyboardShortcut.mediaKeyOffset + UInt16(NX_KEYTYPE_PLAY): "Play",
+  KeyboardShortcut.mediaKeyOffset + UInt16(NX_KEYTYPE_NEXT): "NEXT",
+  KeyboardShortcut.mediaKeyOffset + UInt16(NX_KEYTYPE_PREVIOUS): "PREVIOUS",
+  KeyboardShortcut.mediaKeyOffset + UInt16(NX_KEYTYPE_FAST): "Fast",
+  KeyboardShortcut.mediaKeyOffset + UInt16(NX_KEYTYPE_REWIND): "Rewind",
+  KeyboardShortcut.mediaKeyOffset + UInt16(NX_KEYTYPE_ILLUMINATION_UP): "Illumination_up",
+  KeyboardShortcut.mediaKeyOffset + UInt16(NX_KEYTYPE_ILLUMINATION_DOWN): "Illumination_down",
+  KeyboardShortcut.mediaKeyOffset + UInt16(NX_KEYTYPE_ILLUMINATION_TOGGLE): "ILLUMINATION_TOGGLE",
 ]

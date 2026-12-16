@@ -13,7 +13,7 @@ This is a fork of [iMasanari/cmd-eikana](https://github.com/iMasanari/cmd-eikana
 
 ## Fork版について
 
-このリポジトリは [iMasanari](https://github.com/iMasanari) 氏による [オリジナル版](https://github.com/iMasanari/cmd-eikana) のフォークにさらに変更を加えたものです。
+このリポジトリは、[iMasanari 氏のオリジナル版](https://github.com/iMasanari/cmd-eikana)をもとにした [dominion525 版](https://github.com/dominion525/cmd-eikana) のフォークです。
 
 ### オリジナル版との違い
 - Apple Silicon (arm64) ネイティブ専用ビルド
@@ -51,7 +51,19 @@ macOS 27.3 で、従来の「アクセシビリティ / デバイスの制御と
 **注意:**
 - 「アプリを選択（Choose Apps）」や「最初に確認（Ask First）」では、システム全体のキーを取得・リマップできません
 - 「アプリを選択」で追加した後にフルコントロールへ切り替えることはできません。「−」で削除してから「+」で追加し直してください
-- ソースからビルドした ad-hoc 署名版は、再ビルドにより署名が変わると権限の再許可が必要になる場合があります
+
+### 更新後に許可済みなのに動かない場合
+
+GitHub Actions の配布版はアドホック署名です。更新で署名が変わると、システム設定に以前の許可が表示されていても、macOS が新しいアプリにその許可を適用できないことがあります。
+
+1. メニューの「権限…」で実行中のアプリの場所を確認し、cmd-eikana を終了します。
+2. 「プライバシーとセキュリティ」で「システムとアプリの保護の上書き」（macOS 27.0〜27.2 は「アクセシビリティ」）と「入力監視」を開き、両方から古い cmd-eikana の登録を「−」で削除します。
+3. それぞれの「＋」から手順 1 で確認した `cmd-eikana.app` を追加し直し、許可します。macOS 27.3 以降では「システム保護を上書き」を選びます。
+4. cmd-eikana を起動し、除外していないアプリで左右の ⌘ を単独で押して確認します。
+
+## ビルドの確認
+
+メニューの「cmd-eikana について」（About cmd-eikana）を開きます。GitHub Actions 版の表示例 `0.0.1 (42.1 · abc1234)` は、バージョン `0.0.1`、Build ワークフローの実行番号 `42`、試行 `1`、コミット `abc1234` を表します。コミットが指定されていないローカルビルドでは、バージョンとビルド番号だけを表示します。
 
 ## オリジナル版からの移行
 
@@ -85,6 +97,7 @@ Xcode 27 と macOS 27 SDK を使います。以下は GitHub Actions と同じ�
 xcodebuild -project "cmd-eikana.xcodeproj" -scheme "cmd-eikana" \
   -configuration Release -destination 'platform=macOS,arch=arm64' \
   -derivedDataPath build/DerivedData build \
+  CMD_EIKANA_COMMIT="$(git rev-parse HEAD)" \
   CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
 app="build/DerivedData/Build/Products/Release/cmd-eikana.app"
 codesign --force --sign - "$app/Contents/Library/LoginItems/cmd-eikana-helper.app"
@@ -92,6 +105,20 @@ codesign --force --sign - "$app"
 ```
 
 **注意:** このビルドは Apple の公証を受けていないため、初回起動時に Gatekeeper が起動を制限する場合があります。
+
+## 開発とテスト
+
+- `AppDelegate` が設定・画面・イベント監視を接続します。`PermissionsController` が権限に応じて監視を開始・停止します。
+- `MappingStore` が設定の移行と保存を担当し、変更時に有効な行を表示順に `KeyBindings` にまとめます。`ApplicationList` は除外アプリだけを保存し、最近使用したアプリはメモリ内に保持します。
+- `KeyEvent` が macOS のイベントを受け渡し、`KeyRemapper` が単押しと変換先を判定します。キーのリピート・解放には押下時の変換先を使います。設定の編集中は `ShortcutRecorder` が入力を受け取ります。
+
+テストでは擬似イベントとテスト専用の設定領域を使います。キー監視の権限は不要です。
+
+```bash
+xcodebuild test -project cmd-eikana.xcodeproj -scheme cmd-eikana \
+  -destination 'platform=macOS,arch=arm64' \
+  CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
+```
 
 ## Credits
 

@@ -14,76 +14,44 @@ import Cocoa
 class ExclusionAppsController: NSViewController, NSTableViewDataSource, NSTableViewDelegate {
   @IBOutlet weak var tableView: NSTableView!
 
+  var applications: ApplicationList? {
+    didSet { tableView?.reloadData() }
+  }
+
   override func viewDidLoad() {
     super.viewDidLoad()
-    // Do any additional setup after loading the view.
-
     NotificationCenter.default.addObserver(
-      self,
-      selector: #selector(ExclusionAppsController.tableReload),
-      name: NSApplication.didBecomeActiveNotification,
-      object: nil)
+      self, selector: #selector(reloadApplications(_:)),
+      name: NSApplication.didBecomeActiveNotification, object: nil)
   }
 
   func numberOfRows(in tableView: NSTableView) -> Int {
-    return exclusionAppsList.count + activeAppsList.count
+    applications?.count ?? 0
   }
 
   func tableView(_ tableView: NSTableView, objectValueFor tableColumn: NSTableColumn?, row: Int)
     -> Any?
   {
-    let id = tableColumn!.identifier
-
-    let isExclusion = row < exclusionAppsList.count
-
-    if id.rawValue == "checkbox" {
-      return isExclusion
+    guard let item = applications?.item(at: row) else { return nil }
+    switch tableColumn?.identifier.rawValue {
+    case "checkbox": return item.isExcluded
+    case "appName": return item.name
+    case "appId": return item.id
+    default: return nil
     }
-
-    let value = isExclusion ? exclusionAppsList[row] : activeAppsList[row - exclusionAppsList.count]
-
-    if id.rawValue == "appName" {
-      return value.name
-    }
-    if id.rawValue == "appId" {
-      return value.id
-    }
-
-    return nil
   }
+
   func tableView(
     _ tableView: NSTableView, setObjectValue object: Any?, for tableColumn: NSTableColumn?, row: Int
   ) {
-    let id = tableColumn!.identifier
-    let isExclusion = row < exclusionAppsList.count
-
-    if id != NSUserInterfaceItemIdentifier(rawValue: "checkbox") {
+    guard tableColumn?.identifier.rawValue == "checkbox", let value = object as? NSNumber else {
       return
     }
-
-    if isExclusion {
-      let item = exclusionAppsList.remove(at: row)
-      activeAppsList.insert(item, at: 0)
-    } else {
-      let item = activeAppsList.remove(at: row - exclusionAppsList.count)
-      exclusionAppsList.append(item)
-    }
-
-    exclusionAppsDict = [:]
-
-    for val in exclusionAppsList {
-      exclusionAppsDict[val.id] = val.name
-    }
-
-    tableReload()
-    saveExclusionApps()
-  }
-
-  @objc func tableReload() {
+    applications?.setExcluded(value.boolValue, at: row)
     tableView.reloadData()
   }
 
-  func saveExclusionApps() {
-    UserDefaults.standard.set(exclusionAppsList.map { $0.toDictionary() }, forKey: "exclusionApps")
+  @objc private func reloadApplications(_ notification: Notification) {
+    tableView.reloadData()
   }
 }
