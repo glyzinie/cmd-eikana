@@ -18,6 +18,12 @@ final class ApplicationList {
   private var excludedIDs: Set<String> = []
   private var recent: [AppData] = []
 
+  // 除外の照合はアプリの切り替え時と設定の変更時だけ行う。
+  var activeBundleID: String? {
+    didSet { isActiveAppExcluded = isExcluded(activeBundleID) }
+  }
+  private(set) var isActiveAppExcluded = false
+
   init(defaults: UserDefaults) {
     self.defaults = defaults
     for value in defaults.array(forKey: "exclusionApps") ?? [] {
@@ -35,8 +41,17 @@ final class ApplicationList {
 
   func remember(id: String, name: String) {
     guard !isExcluded(id) else { return }
-    recent.removeAll { $0.id == id }
-    recent.insert(AppData(name: name, id: id), at: 0)
+    if let index = recent.firstIndex(where: { $0.id == id }) {
+      recent[index].name = name
+      if index == 0 { return }
+      addRecent(recent.remove(at: index))
+    } else {
+      addRecent(AppData(name: name, id: id))
+    }
+  }
+
+  private func addRecent(_ app: AppData) {
+    recent.insert(app, at: 0)
     if recent.count > 10 { recent.removeLast() }
   }
 
@@ -55,10 +70,14 @@ final class ApplicationList {
       excluded.append(recent.remove(at: row - excluded.count))
       excludedIDs.insert(item.id)
     } else {
-      excluded.remove(at: row)
       excludedIDs.remove(item.id)
-      remember(id: item.id, name: item.name)
+      addRecent(excluded.remove(at: row))
     }
+    if activeBundleID == item.id { isActiveAppExcluded = value }
+    persist()
+  }
+
+  private func persist() {
     defaults.set(excluded.map { $0.toDictionary() }, forKey: "exclusionApps")
   }
 }

@@ -21,22 +21,15 @@ class AppData: NSObject {
     super.init()
   }
 
-  override init() {
-    self.name = ""
-    self.id = ""
-
-    super.init()
+  override convenience init() {
+    self.init(name: "", id: "")
   }
 
-  init?(dictionary: [AnyHashable: Any]) {
-    if let name = dictionary["name"] as? String, let id = dictionary["id"] as? String {
-      self.name = name
-      self.id = id
-
-      super.init()
-    } else {
+  convenience init?(dictionary: [AnyHashable: Any]) {
+    guard let name = dictionary["name"] as? String, let id = dictionary["id"] as? String else {
       return nil
     }
+    self.init(name: name, id: id)
   }
 
   func toDictionary() -> [AnyHashable: Any] {

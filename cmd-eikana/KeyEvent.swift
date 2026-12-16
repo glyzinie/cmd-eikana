@@ -16,9 +16,8 @@ final class KeyEvent: NSObject {
   private let mappings: MappingStore
   private let applications: ApplicationList
   private let recorder: ShortcutRecorder
-  private var activeBundleID: String?
   private var inputMode: KeyRemapper.Mode {
-    if applications.isExcluded(activeBundleID) { return .excluded }
+    if applications.isActiveAppExcluded { return .excluded }
     return recorder.isRecording ? .recording : .normal
   }
 
@@ -52,8 +51,10 @@ final class KeyEvent: NSObject {
   }
 
   func updateActiveApp(id: String?, name: String?) {
-    if activeBundleID != id { remapper.cancelTap() }
-    activeBundleID = id
+    if applications.activeBundleID != id {
+      remapper.cancelTap()
+      applications.activeBundleID = id
+    }
 
     guard let id, let name, id != Bundle.main.bundleIdentifier else { return }
     applications.remember(id: id, name: name)

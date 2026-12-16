@@ -17,6 +17,11 @@ struct ApplicationListTests {
     #expect(apps.count == 10)
     #expect(apps.item(at: 0)?.name == "Renamed")
     #expect(apps.item(at: 1)?.id == "10")
+    apps.remember(id: "3", name: "Renamed")
+    apps.remember(id: "3", name: "New Name")
+    #expect(apps.count == 10)
+    #expect(apps.item(at: 0)?.name == "New Name")
+    #expect(apps.item(at: 1)?.id == "10")
     #expect(storage.defaults.object(forKey: "exclusionApps") == nil)
   }
 
@@ -39,6 +44,36 @@ struct ApplicationListTests {
     restored.setExcluded(false, at: 0)
     #expect(!restored.isExcluded("first"))
     #expect(restored.item(at: 0)?.isExcluded == false)
+    #expect(ApplicationList(defaults: storage.defaults).count == 0)
+  }
+
+  @Test func activeAppExclusionTracksBothSwitchesAndEdits() {
+    let apps = ApplicationList(defaults: storage.defaults)
+    apps.remember(id: "editor", name: "Editor")
+    apps.activeBundleID = "editor"
+    #expect(!apps.isActiveAppExcluded)
+    apps.setExcluded(true, at: 0)
+    #expect(apps.isActiveAppExcluded)
+    apps.activeBundleID = nil
+    #expect(!apps.isActiveAppExcluded)
+    apps.activeBundleID = "other"
+    #expect(!apps.isActiveAppExcluded)
+    apps.activeBundleID = "editor"
+    #expect(apps.isActiveAppExcluded)
+    apps.setExcluded(false, at: 0)
+    #expect(!apps.isActiveAppExcluded)
+  }
+
+  @Test func removingAnExclusionKeepsTheTenMostRecentApps() {
+    storage.defaults.set([["id": "old", "name": "Old"]], forKey: "exclusionApps")
+    let apps = ApplicationList(defaults: storage.defaults)
+    for i in 0..<10 { apps.remember(id: "\(i)", name: "App \(i)") }
+    #expect(apps.count == 11)
+    apps.setExcluded(false, at: 0)
+    #expect(apps.count == 10)
+    #expect(apps.item(at: 0)?.id == "old")
+    #expect(apps.item(at: 1)?.id == "9")
+    #expect(apps.item(at: 9)?.id == "1")
     #expect(ApplicationList(defaults: storage.defaults).count == 0)
   }
 
