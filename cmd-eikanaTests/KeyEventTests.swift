@@ -12,12 +12,14 @@ private final class EventRecorder {
   let handler: KeyEvent
   var posted: [CGEvent] = []
 
-  init(_ rules: [KeyMapping]) {
+  init(_ rules: [KeyMapping], mouseEventCount: @escaping () -> UInt32 = { 0 }) {
     let defaults = storage.defaults
     defaults.set(rules.map { $0.toDictionary() }, forKey: "mappings")
     mappings = MappingStore(defaults: defaults)
     applications = ApplicationList(defaults: defaults)
-    handler = KeyEvent(mappings: mappings, applications: applications, recorder: recorder)
+    handler = KeyEvent(
+      mappings: mappings, applications: applications, recorder: recorder,
+      mouseEventCount: mouseEventCount)
   }
 
   @discardableResult
@@ -164,6 +166,31 @@ struct KeyEventTests {
     events.key(55, .flagsChanged)
     events.key(8, .keyUp)
     #expect(events.posted.isEmpty)
+  }
+
+  @Test func onlyMappedModifierTapsCheckForInterveningMouseEvents() {
+    var count = UInt32.max
+    var reads = 0
+    let events = EventRecorder([mapping(55, 102)]) {
+      reads += 1
+      return count
+    }
+    events.key(8, .keyDown)
+    events.key(8, .keyUp)
+    events.key(56, .flagsChanged, .maskShift)
+    events.key(56, .flagsChanged)
+    #expect(reads == 0)
+
+    events.key(55, .flagsChanged, .maskCommand)
+    count &+= 1
+    events.key(55, .flagsChanged)
+    #expect(reads == 2)
+    #expect(events.posted.isEmpty)
+
+    events.key(55, .flagsChanged, .maskCommand)
+    events.key(55, .flagsChanged)
+    #expect(reads == 4)
+    #expect(events.posted.count == 2)
   }
 
   @Test func mediaReleaseIsPairedAndDoesNotProveKeyboardAccess() {

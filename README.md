@@ -110,7 +110,7 @@ codesign --force --sign - "$app"
 
 - `AppDelegate` が設定・画面・イベント監視を接続します。`PermissionsController` が権限に応じて監視を開始・停止します。
 - `MappingStore` が設定の移行と保存を担当し、変更時に有効な行を表示順に `KeyBindings` にまとめます。`ApplicationList` は除外アプリだけを保存し、最近使用したアプリはメモリ内に保持します。
-- `KeyEvent` が macOS のイベントからキーコードとフラグを値型の `KeyStroke` として取り出し、`KeyRemapper` が単押しと変換先を判定します。キーのリピート・解放には押下時の変換先を使います。設定の編集中は `ShortcutRecorder` が入力を受け取ります。
+- `KeyEvent` が macOS のイベントからキーコードとフラグを値型の `KeyStroke` として取り出し、`KeyRemapper` が単押しと変換先を判定します。修飾キーの単押し候補だけ、押下時と解放時にマウス操作の累計回数を比較します。キーのリピート・解放には押下時の変換先を使います。設定の編集中は `ShortcutRecorder` が入力を受け取ります。
 
 テストでは擬似イベントとテスト専用の設定領域を使います。キー監視の権限は不要です。
 

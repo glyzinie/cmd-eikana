@@ -41,17 +41,19 @@ struct KeyRemapper {
   private var pressedKeys: [(code: CGKeyCode, action: Action)] = []
   private var heldLeft: CGEventFlags = []
   private var heldRight: CGEventFlags = []
-  private var pendingTap: (code: CGKeyCode, action: Action)?
+  private var pendingTap: (code: CGKeyCode, action: Action, mouseEvents: UInt32)?
 
   mutating func cancelTap() {
     pendingTap = nil
   }
 
   mutating func handle(
-    _ shortcut: KeyStroke, phase: Phase, mode: @autoclosure () -> Mode, bindings: KeyBindings
+    _ shortcut: KeyStroke, phase: Phase, mode: @autoclosure () -> Mode, bindings: KeyBindings,
+    mouseEventCount: () -> UInt32 = { 0 }
   ) -> Action {
     if phase == .flagsChanged {
-      return modifierAction(shortcut, mode: mode(), bindings: bindings)
+      return modifierAction(
+        shortcut, mode: mode(), bindings: bindings, mouseEventCount: mouseEventCount)
     }
 
     cancelTap()
@@ -81,7 +83,7 @@ struct KeyRemapper {
   }
 
   private mutating func modifierAction(
-    _ shortcut: KeyStroke, mode: Mode, bindings: KeyBindings
+    _ shortcut: KeyStroke, mode: Mode, bindings: KeyBindings, mouseEventCount: () -> UInt32
   ) -> Action {
     let prior = pendingTap
     cancelTap()
@@ -91,7 +93,8 @@ struct KeyRemapper {
     // 左右の押下状態を別々に持ち、片方だけを離した場合も解放として扱う。
     let wasPressed = right ? heldRight.remove(mask) != nil : heldLeft.remove(mask) != nil
     if !shortcut.flags.contains(mask) || wasPressed {
-      guard let prior, prior.code == code, mode == .normal else { return .passThrough }
+      guard let prior, prior.code == code, mode == .normal, prior.mouseEvents == mouseEventCount()
+      else { return .passThrough }
       return prior.action
     }
 
@@ -103,7 +106,8 @@ struct KeyRemapper {
     }
     if mode == .recording { return .record }
     guard mode == .normal, pressedKeys.isEmpty, !sameModifierHeld else { return .passThrough }
-    pendingTap = (code, bindings.action(for: shortcut, modifierTap: true))
+    let action = bindings.action(for: shortcut, modifierTap: true)
+    if action != .passThrough { pendingTap = (code, action, mouseEventCount()) }
     return .passThrough
   }
 }

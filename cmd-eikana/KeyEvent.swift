@@ -16,6 +16,7 @@ final class KeyEvent: NSObject {
   private let mappings: MappingStore
   private let applications: ApplicationList
   private let recorder: ShortcutRecorder
+  private let mouseEventCount: () -> UInt32
   private var inputMode: KeyRemapper.Mode {
     if applications.isActiveAppExcluded { return .excluded }
     return recorder.isRecording ? .recording : .normal
@@ -24,14 +25,34 @@ final class KeyEvent: NSObject {
   private var remapper = KeyRemapper()
   private var eventTap: CFMachPort?
   private var runLoopSource: CFRunLoopSource?
-  private var globalMouseMonitor: Any?
-  private var localMouseMonitor: Any?
   var onKeyboardEvent: (() -> Void)?
 
-  init(mappings: MappingStore, applications: ApplicationList, recorder: ShortcutRecorder) {
+  private static let eventMask: CGEventMask = [
+    CGEventType.keyDown.rawValue, CGEventType.keyUp.rawValue,
+    CGEventType.flagsChanged.rawValue, UInt32(NX_SYSDEFINED),
+  ]
+  .reduce(CGEventMask(0)) { $0 | (1 << $1) }
+
+  private nonisolated static let mouseEventTypes: [CGEventType] = [
+    .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp,
+    .otherMouseDown, .otherMouseUp, .scrollWheel,
+  ]
+
+  // クリックやスクロールのたびにプロセスを起こさず、単押し候補の前後で回数だけを比べる。
+  private nonisolated static func countMouseEvents() -> UInt32 {
+    mouseEventTypes.reduce(0) {
+      $0 &+ CGEventSource.counterForEventType(.combinedSessionState, eventType: $1)
+    }
+  }
+
+  init(
+    mappings: MappingStore, applications: ApplicationList, recorder: ShortcutRecorder,
+    mouseEventCount: @escaping () -> UInt32 = KeyEvent.countMouseEvents
+  ) {
     self.mappings = mappings
     self.applications = applications
     self.recorder = recorder
+    self.mouseEventCount = mouseEventCount
     super.init()
   }
 
@@ -69,30 +90,7 @@ final class KeyEvent: NSObject {
     if isWatching { return true }
     stopWatching()
 
-    let mask = [
-      CGEventType.keyDown.rawValue, CGEventType.keyUp.rawValue,
-      CGEventType.flagsChanged.rawValue, UInt32(NX_SYSDEFINED),
-    ]
-    .reduce(CGEventMask(0)) { $0 | (1 << $1) }
-
-    guard
-      let tap = CGEvent.tapCreate(
-        tap: .cgSessionEventTap,
-        place: .headInsertEventTap,
-        options: .defaultTap,
-        eventsOfInterest: mask,
-        callback: { proxy, type, event, refcon in
-          guard let refcon else { return Unmanaged.passUnretained(event) }
-          let handler = Unmanaged<KeyEvent>.fromOpaque(refcon).takeUnretainedValue()
-          return MainActor.assumeIsolated {
-            let pass = handler.handle(type: type, event: event) { $0.tapPostEvent(proxy) }
-            return pass ? Unmanaged.passUnretained(event) : nil
-          }
-        },
-        userInfo: Unmanaged.passUnretained(self).toOpaque()
-      )
-    else { return false }
-
+    guard let tap = makeEventTap() else { return false }
     guard let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0) else {
       CFMachPortInvalidate(tap)
       return false
@@ -105,27 +103,27 @@ final class KeyEvent: NSObject {
       stopWatching()
       return false
     }
-
-    // ドラッグを妨げないよう、マウス操作の検出にはNSEventを使う。
-    let mouseMask: NSEvent.EventTypeMask = [
-      .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp,
-      .otherMouseDown, .otherMouseUp, .scrollWheel,
-    ]
-    globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: mouseMask) { [weak self] _ in
-      self?.remapper.cancelTap()
-    }
-    localMouseMonitor = NSEvent.addLocalMonitorForEvents(matching: mouseMask) { [weak self] event in
-      self?.remapper.cancelTap()
-      return event
-    }
     return true
   }
 
+  private func makeEventTap() -> CFMachPort? {
+    CGEvent.tapCreate(
+      tap: .cgSessionEventTap,
+      place: .headInsertEventTap,
+      options: .defaultTap,
+      eventsOfInterest: Self.eventMask,
+      callback: { proxy, type, event, refcon in
+        guard let refcon else { return Unmanaged.passUnretained(event) }
+        let handler = Unmanaged<KeyEvent>.fromOpaque(refcon).takeUnretainedValue()
+        return MainActor.assumeIsolated {
+          let pass = handler.handle(type: type, event: event) { $0.tapPostEvent(proxy) }
+          return pass ? Unmanaged.passUnretained(event) : nil
+        }
+      },
+      userInfo: Unmanaged.passUnretained(self).toOpaque())
+  }
+
   func stopWatching() {
-    if let globalMouseMonitor { NSEvent.removeMonitor(globalMouseMonitor) }
-    if let localMouseMonitor { NSEvent.removeMonitor(localMouseMonitor) }
-    globalMouseMonitor = nil
-    localMouseMonitor = nil
     if let runLoopSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, .commonModes) }
     if let eventTap { CFMachPortInvalidate(eventTap) }
     runLoopSource = nil
@@ -148,7 +146,8 @@ final class KeyEvent: NSObject {
     if input.source == .keyboard { onKeyboardEvent?() }
 
     let action = remapper.handle(
-      input.stroke, phase: input.phase, mode: inputMode, bindings: mappings.bindings)
+      input.stroke, phase: input.phase, mode: inputMode, bindings: mappings.bindings,
+      mouseEventCount: mouseEventCount)
     if case .passThrough = action { return true }
     if case .record = action {
       recorder.record(KeyboardShortcut(input.stroke), inputOnly: input.source != .keyboard)

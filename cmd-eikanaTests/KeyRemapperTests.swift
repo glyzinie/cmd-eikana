@@ -65,7 +65,7 @@ struct KeyRemapperTests {
     #expect(up.output(flags: release.flags)?.flags == .maskAlphaShift)
   }
 
-  @Test func mouseActivityCancelsOnlyThePendingTap() {
+  @Test func cancellationDiscardsOnlyThePendingTap() {
     var remapper = KeyRemapper()
     let bindings = commandBindings(output: 102)
     let down = KeyStroke(keyCode: 55, flags: .maskCommand)
