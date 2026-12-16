@@ -18,6 +18,7 @@ final class GeneralSettings {
   var showIcon: Bool {
     get { defaults.object(forKey: "showIcon") as? Bool ?? true }
     set {
+      guard showIcon != newValue else { return }
       defaults.set(newValue, forKey: "showIcon")
       onShowIconChange(newValue)
     }

@@ -2,6 +2,7 @@
 "about.website" = "Website";
 "about.fork" = "Forked from:";
 "about.original" = "Original:";
+"preferences.menu.title" = "Preferences…";
 "permission.appLocation" = "Running copy: %@";
 "cancel" = "Cancel";
 "permission.menu.title" = "Permissions…";

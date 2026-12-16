@@ -86,6 +86,20 @@ struct LoginItemTests {
     #expect(writes == 0)
   }
 
+  @Test func unchangedIconVisibilityDoesNotNotifyTheMenuAgain() {
+    let item = LoginItem(
+      defaults: storage.defaults, readStatus: { .notRegistered }, register: {}, unregister: {})
+    var visibility: [Bool] = []
+    let settings = GeneralSettings(defaults: storage.defaults, loginItem: item) {
+      visibility.append($0)
+    }
+    settings.showIcon = true
+    settings.showIcon = false
+    settings.showIcon = false
+    #expect(visibility == [true, false])
+    #expect(storage.defaults.object(forKey: "showIcon") as? Bool == false)
+  }
+
   @Test func failedAutoRegistrationDoesNotSaveEnabled() {
     let defaults = storage.defaults
     var attempts = 0

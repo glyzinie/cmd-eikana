@@ -2,6 +2,7 @@
 "about.website" = "Webサイト";
 "about.fork" = "フォーク元：";
 "about.original" = "オリジナル：";
+"preferences.menu.title" = "設定…";
 "permission.appLocation" = "実行中のアプリ：%@";
 "cancel" = "キャンセル";
 "permission.menu.title" = "権限…";

@@ -16,8 +16,7 @@ import Cocoa
 class AppDelegate: NSObject, NSApplicationDelegate {
   private var preferenceWindowController: PreferenceWindowController?
   private var permissionsController: PermissionsController?
-  private lazy var statusItem = NSStatusBar.system.statusItem(
-    withLength: NSStatusItem.variableLength)
+  private var statusItem: NSStatusItem?
 
   func applicationDidFinishLaunching(_ aNotification: Notification) {
     // テストホストでは実際のログイン項目、ユーザー設定や権限に触れない。
@@ -31,9 +30,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     let loginItem = LoginItem.live(defaults: defaults)
     loginItem.configureAtLaunch(currentVersion: version)
 
-    configureMenu()
     let general = GeneralSettings(defaults: defaults, loginItem: loginItem) { [weak self] visible in
-      self?.statusItem.isVisible = visible
+      self?.setMenuVisible(visible)
     }
     let mappings = MappingStore(defaults: defaults)
     let applications = ApplicationList(defaults: defaults)
@@ -50,22 +48,38 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     permissions.start()
   }
 
-  private func configureMenu() {
+  private func setMenuVisible(_ visible: Bool) {
+    if let statusItem {
+      statusItem.isVisible = visible
+      return
+    }
+    // アイコンを非表示にしている場合、起動時にはメニューも作らない。
+    guard visible else { return }
+    let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    self.statusItem = statusItem
     let menu = NSMenu()
     statusItem.button?.title = "⌘"
     statusItem.menu = menu
-    menu.addItem(
-      withTitle: NSLocalizedString("about.menu.title", comment: "About menu item"),
-      action: #selector(openAbout(_:)), keyEquivalent: ""
-    ).target = self
-    menu.addItem(
-      withTitle: "Preferences...", action: #selector(openPreferences(_:)), keyEquivalent: "")
-    menu.addItem(
-      withTitle: NSLocalizedString("permission.menu.title", comment: "Permissions menu item"),
-      action: #selector(showPermissions(_:)), keyEquivalent: "")
+    addItem(
+      to: menu,
+      title: NSLocalizedString("about.menu.title", comment: "About menu item"),
+      action: #selector(openAbout(_:)))
+    addItem(
+      to: menu,
+      title: NSLocalizedString("preferences.menu.title", comment: "Preferences menu item"),
+      action: #selector(openPreferences(_:)))
+    addItem(
+      to: menu,
+      title: NSLocalizedString("permission.menu.title", comment: "Permissions menu item"),
+      action: #selector(showPermissions(_:)))
     menu.addItem(.separator())
-    menu.addItem(withTitle: "Restart", action: #selector(restart(_:)), keyEquivalent: "")
-    menu.addItem(withTitle: "Quit", action: #selector(quit(_:)), keyEquivalent: "")
+    addItem(to: menu, title: "Restart", action: #selector(restart(_:)))
+    addItem(to: menu, title: "Quit", action: #selector(quit(_:)))
+  }
+
+  private func addItem(to menu: NSMenu, title: String, action: Selector) {
+    let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+    item.target = self
   }
 
   func applicationWillTerminate(_ aNotification: Notification) {
