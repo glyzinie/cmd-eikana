@@ -26,17 +26,19 @@ enum AboutPanel {
     if let version = info["CFBundleShortVersionString"] as? String {
       options[.applicationVersion] = version
     }
-    if let build = info["CFBundleVersion"] as? String {
-      // Xcodeからのローカルビルドではコミットが指定されないことがある。
-      if let commit = info["CmdEikanaCommit"] as? String, commit.count >= 7,
-        commit.allSatisfy(\.isHexDigit)
-      {
-        options[.version] = "\(build) · \(commit.prefix(7))"
-      } else {
-        options[.version] = build
-      }
+    if let version = versionString(info: info) {
+      options[.version] = version
     }
     return options
+  }
+
+  private static func versionString(info: [String: Any]) -> String? {
+    guard let build = info["CFBundleVersion"] as? String else { return nil }
+    // Xcodeからのローカルビルドではコミットが指定されないことがある。
+    guard let commit = info["CmdEikanaCommit"] as? String, commit.count >= 7,
+      commit.allSatisfy(\.isHexDigit)
+    else { return build }
+    return "\(build) · \(commit.prefix(7))"
   }
 
   private static func credits() -> NSAttributedString {
@@ -45,19 +47,22 @@ enum AboutPanel {
       guard let url = URL(string: address) else { return }
       text.append(NSAttributedString(string: title, attributes: [.link: url]))
     }
+    func line(_ label: String, comment: String, title: String, address: String) {
+      text.append(
+        NSAttributedString(string: "\n" + NSLocalizedString(label, comment: comment) + " "))
+      link(title, to: address)
+    }
 
     link(
       NSLocalizedString("about.website", comment: "Project website"), to: "https://cmd-eikana.net/")
     text.append(NSAttributedString(string: "   ·   "))
     link("GitHub", to: "https://github.com/glyzinie/cmd-eikana")
-    text.append(
-      NSAttributedString(
-        string: "\n" + NSLocalizedString("about.fork", comment: "Direct fork parent") + " "))
-    link("dominion525/cmd-eikana", to: "https://github.com/dominion525/cmd-eikana")
-    text.append(
-      NSAttributedString(
-        string: "\n" + NSLocalizedString("about.original", comment: "Original project") + " "))
-    link("iMasanari/cmd-eikana", to: "https://github.com/iMasanari/cmd-eikana")
+    line(
+      "about.fork", comment: "Direct fork parent", title: "dominion525/cmd-eikana",
+      address: "https://github.com/dominion525/cmd-eikana")
+    line(
+      "about.original", comment: "Original project", title: "iMasanari/cmd-eikana",
+      address: "https://github.com/iMasanari/cmd-eikana")
 
     let style = NSMutableParagraphStyle()
     style.alignment = .center
