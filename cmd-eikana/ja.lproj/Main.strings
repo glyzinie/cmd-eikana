@@ -1,6 +1,6 @@
 
 /* Class = "NSViewController"; title = "Key Remap"; ObjectID = "14e-rg-kjk"; */
-"14e-rg-kjk.title" = "キーリマップ";
+"14e-rg-kjk.title" = "キー変換";
 
 /* Class = "NSMenuItem"; title = "Customize Toolbar…"; ObjectID = "1UK-8n-QPP"; */
 "1UK-8n-QPP.title" = "Customize Toolbar…";
@@ -36,7 +36,7 @@
 "4EN-yA-p0u.title" = "Find";
 
 /* Class = "NSTableColumn"; headerCell.title = "input"; ObjectID = "4Lt-aZ-uP6"; */
-"4Lt-aZ-uP6.headerCell.title" = "入力";
+"4Lt-aZ-uP6.headerCell.title" = "入力キー";
 
 /* Class = "NSMenuItem"; title = "Quit cmd-eikana"; ObjectID = "4sb-4s-VLi"; */
 "4sb-4s-VLi.title" = "cmd-eikanaを終了";
@@ -72,7 +72,7 @@
 "9ic-FL-obx.title" = "Substitutions";
 
 /* Class = "NSTableColumn"; headerCell.title = "Recently active Apps"; ObjectID = "9mf-tw-vRT"; */
-"9mf-tw-vRT.headerCell.title" = "最近アクティブなアプリ";
+"9mf-tw-vRT.headerCell.title" = "アプリ名";
 
 /* Class = "NSMenuItem"; title = "Smart Copy/Paste"; ObjectID = "9yt-4B-nSM"; */
 "9yt-4B-nSM.title" = "Smart Copy/Paste";
@@ -222,7 +222,7 @@
 "SPl-n7-KTj.title" = "最上部に移動";
 
 /* Class = "NSButtonCell"; title = "show icon on menu bar"; ObjectID = "Swa-9Q-bjA"; */
-"Swa-9Q-bjA.title" = "メニューバーにアイコンを表示";
+"Swa-9Q-bjA.title" = "メニューバーに「⌘」を表示";
 
 /* Class = "NSMenu"; title = "Window"; ObjectID = "Td7-aD-5lo"; */
 "Td7-aD-5lo.title" = "Window";
@@ -231,7 +231,7 @@
 "UEZ-Bs-lqG.title" = "Capitalize";
 
 /* Class = "NSButtonCell"; title = "start with system login"; ObjectID = "UJa-91-PJq"; */
-"UJa-91-PJq.title" = "ログイン後にこのアプリを起動";
+"UJa-91-PJq.title" = "ログイン時に起動";
 
 /* Class = "NSMenuItem"; title = "Center"; ObjectID = "VIY-Ag-zcb"; */
 "VIY-Ag-zcb.title" = "Center";
@@ -258,7 +258,7 @@
 "Xz5-n4-O0W.title" = "Find…";
 
 /* Class = "NSTextFieldCell"; title = "remapping is disabled for checked applications"; ObjectID = "Y1I-k0-J1y"; */
-"Y1I-k0-J1y.title" = "チェックがあるアプリではリマップが無効になります";
+"Y1I-k0-J1y.title" = "除外するアプリにチェックを入れます。一覧にない場合は、そのアプリを一度開いてください。";
 
 /* Class = "NSMenuItem"; title = "Find and Replace…"; ObjectID = "YEy-JH-Tfz"; */
 "YEy-JH-Tfz.title" = "Find and Replace…";
@@ -324,7 +324,7 @@
 "dRJ-4n-Yzg.title" = "Undo";
 
 /* Class = "NSTableColumn"; headerCell.title = "output"; ObjectID = "enk-hD-eRH"; */
-"enk-hD-eRH.headerCell.title" = "出力";
+"enk-hD-eRH.headerCell.title" = "変換先";
 
 /* Class = "NSComboBoxCell"; title = "Eisuu"; ObjectID = "f2N-dm-xIa"; */
 "f2N-dm-xIa.title" = "英数";
@@ -360,7 +360,7 @@
 "hQb-2v-fYv.title" = "Smart Quotes";
 
 /* Class = "NSButtonCell"; title = "Quit cmd-eikana"; ObjectID = "heb-5j-piH"; */
-"heb-5j-piH.title" = "cmd-eikanaを終了";
+"heb-5j-piH.title" = "cmd-eikana を終了";
 
 /* Class = "NSMenuItem"; title = "Check Document Now"; ObjectID = "hz2-CU-CR7"; */
 "hz2-CU-CR7.title" = "Check Document Now";
@@ -399,7 +399,7 @@
 "pa3-QI-u2k.title" = "Delete";
 
 /* Class = "NSTableColumn"; headerCell.title = "Identifier"; ObjectID = "paP-xc-yLu"; */
-"paP-xc-yLu.headerCell.title" = "識別子";
+"paP-xc-yLu.headerCell.title" = "バンドルID";
 
 /* Class = "NSMenuItem"; title = "Save…"; ObjectID = "pxx-59-PXV"; */
 "pxx-59-PXV.title" = "Save…";
@@ -450,7 +450,7 @@
 "uTH-4i-rjb.title" = "Text Cell";
 
 /* Class = "NSViewController"; title = "Setting"; ObjectID = "uYA-LV-zsC"; */
-"uYA-LV-zsC.title" = "設定";
+"uYA-LV-zsC.title" = "一般";
 
 /* Class = "NSTextFieldCell"; title = "Text"; ObjectID = "ugI-Ze-ysm"; */
 "ugI-Ze-ysm.title" = "Text";

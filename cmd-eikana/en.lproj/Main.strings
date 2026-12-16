@@ -1,8 +1,8 @@
 /* Class = "NSViewController"; title = "Key Remap"; ObjectID = "14e-rg-kjk"; */
-"14e-rg-kjk.title" = "Key Remap";
+"14e-rg-kjk.title" = "Remapping";
 
 /* Class = "NSTableColumn"; headerCell.title = "input"; ObjectID = "4Lt-aZ-uP6"; */
-"4Lt-aZ-uP6.headerCell.title" = "Input";
+"4Lt-aZ-uP6.headerCell.title" = "Input Key";
 
 /* Class = "NSMenuItem"; title = "remove"; ObjectID = "502-f2-l6k"; */
 "502-f2-l6k.title" = "Remove";
@@ -14,7 +14,7 @@
 "5K6-xN-Jic.title" = "Move Up";
 
 /* Class = "NSTableColumn"; headerCell.title = "Recently active Apps"; ObjectID = "9mf-tw-vRT"; */
-"9mf-tw-vRT.headerCell.title" = "Recently Active Apps";
+"9mf-tw-vRT.headerCell.title" = "Application";
 
 /* Class = "NSMenuItem"; title = "move to bottom"; ObjectID = "EUh-qz-H2g"; */
 "EUh-qz-H2g.title" = "Move to Bottom";
@@ -23,16 +23,16 @@
 "SPl-n7-KTj.title" = "Move to Top";
 
 /* Class = "NSButtonCell"; title = "show icon on menu bar"; ObjectID = "Swa-9Q-bjA"; */
-"Swa-9Q-bjA.title" = "Show icon in menu bar";
+"Swa-9Q-bjA.title" = "Show ⌘ in the menu bar";
 
 /* Class = "NSButtonCell"; title = "start with system login"; ObjectID = "UJa-91-PJq"; */
-"UJa-91-PJq.title" = "Start at login";
+"UJa-91-PJq.title" = "Launch at login";
 
 /* Class = "NSTextFieldCell"; title = "remapping is disabled for checked applications"; ObjectID = "Y1I-k0-J1y"; */
-"Y1I-k0-J1y.title" = "Remapping is disabled for checked applications";
+"Y1I-k0-J1y.title" = "Check an app to skip remapping. Open an app to add it to this list.";
 
 /* Class = "NSTableColumn"; headerCell.title = "output"; ObjectID = "enk-hD-eRH"; */
-"enk-hD-eRH.headerCell.title" = "Output";
+"enk-hD-eRH.headerCell.title" = "Output Key";
 
 /* Class = "NSComboBoxCell"; title = "Eisuu"; ObjectID = "f2N-dm-xIa"; */
 "f2N-dm-xIa.title" = "Eisuu";
@@ -62,7 +62,7 @@
 "heb-5j-piH.title" = "Quit cmd-eikana";
 
 /* Class = "NSTableColumn"; headerCell.title = "Identifier"; ObjectID = "paP-xc-yLu"; */
-"paP-xc-yLu.headerCell.title" = "Identifier";
+"paP-xc-yLu.headerCell.title" = "Bundle ID";
 
 /* Class = "NSComboBoxCell"; qIB-xs-Dfg.ibShadowedObjectValues[0] = "英数"; ObjectID = "qIB-xs-Dfg"; */
 "qIB-xs-Dfg.ibShadowedObjectValues[0]" = "Eisuu";
@@ -74,4 +74,4 @@
 "qIB-xs-Dfg.ibShadowedObjectValues[2]" = "Shift-Kana";
 
 /* Class = "NSViewController"; title = "Setting"; ObjectID = "uYA-LV-zsC"; */
-"uYA-LV-zsC.title" = "Settings";
+"uYA-LV-zsC.title" = "General";

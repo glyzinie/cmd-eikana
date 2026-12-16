@@ -55,6 +55,51 @@ private final class ShortcutTable: NSTableView {
 struct ShortcutsControllerTests {
   private let storage = TestDefaults()
 
+  @Test(
+    .enabled(
+      if: Bundle(for: PreferenceWindowController.self).url(
+        forResource: "Main", withExtension: "storyboardc") != nil,
+      "アプリに組み込まれたStoryboardを使用"))
+  func storyboardConnectsPreferenceControlsAndRowMenu() throws {
+    _ = NSApplication.shared
+    let defaults = storage.defaults
+    let mappings = MappingStore(defaults: defaults)
+    let login = LoginItem(
+      defaults: defaults, readStatus: { .notRegistered }, register: {}, unregister: {})
+    let preferences = PreferenceWindowController.make(
+      mappings: mappings, applications: ApplicationList(defaults: defaults),
+      general: GeneralSettings(defaults: defaults, loginItem: login) { _ in })
+    let tabs = try #require(preferences.contentViewController as? NSTabViewController)
+    try #require(tabs.tabViewItems.count == 3)
+    let shortcuts = try #require(tabs.tabViewItems[0].viewController as? ShortcutsController)
+    _ = shortcuts.view
+    let table = try #require(shortcuts.tableView)
+    let add = try #require(shortcuts.addButton)
+    #expect(shortcuts.quitButton?.action == #selector(ShortcutsController.quit(_:)))
+    #expect(!add.title.isEmpty)
+    try #require(add.sendAction(add.action, to: add.target))
+    #expect(mappings.count == 3)
+    try #require(table.numberOfRows == 3)
+    let column = table.column(withIdentifier: .init("mapping-menu"))
+    try #require(column >= 0)
+    let menu = try #require(
+      table.view(atColumn: column, row: 2, makeIfNecessary: true)?.subviews.first as? MappingMenu)
+    #expect(menu.image != nil)
+    try #require(menu.selectItem(withTag: KeyMapping.Operation.remove.rawValue))
+    try #require(menu.sendAction(menu.action, to: menu.target))
+    #expect(mappings.count == 2)
+    #expect(table.numberOfRows == 2)
+
+    let exclusions = try #require(tabs.tabViewItems[1].viewController as? ExclusionAppsController)
+    _ = exclusions.view
+    #expect(exclusions.detailLabel?.stringValue.isEmpty == false)
+    #expect(exclusions.tableView?.numberOfRows == 0)
+    let general = try #require(tabs.tabViewItems[2].viewController as? ViewController)
+    _ = general.view
+    #expect(general.showIcon?.action == #selector(ViewController.clickShowIcon(_:)))
+    #expect(general.lunchAtStartup?.action == #selector(ViewController.clickLunchAtStartup(_:)))
+  }
+
   @Test func windowConnectsAllTabsToTheSameSettingsAndRecorder() throws {
     _ = NSApplication.shared
     let mappings = MappingStore(defaults: storage.defaults)
@@ -64,10 +109,13 @@ struct ShortcutsControllerTests {
     table.attach(to: shortcuts)
 
     let exclusions = ExclusionAppsController()
+    exclusions.view = NSView()
     let general = ViewController()
     let tabs = NSTabViewController()
+    tabs.transitionOptions = []
     tabs.tabViewItems = [shortcuts, exclusions, general].map { NSTabViewItem(viewController: $0) }
     let window = NSWindow(contentViewController: tabs)
+    defer { window.orderOut(nil) }
     let preferences = PreferenceWindowController(window: window)
     var visible = false
     let loginItem = LoginItem(
@@ -76,6 +124,11 @@ struct ShortcutsControllerTests {
       visible = $0
     }
     preferences.configure(mappings: mappings, applications: applications, general: settings)
+    let tabBar = try #require(tabs.view.subviews.compactMap { $0 as? NSSegmentedControl }.first)
+    #expect(tabBar.role == .tabs)
+    #expect(tabBar.segmentCount == 3)
+    #expect(tabBar.segmentDistribution == .fillEqually)
+    #expect((0..<3).allSatisfy { tabBar.image(forSegment: $0) != nil })
     #expect(exclusions.applications === applications)
     #expect(general.settings === settings)
     #expect(visible)
@@ -95,8 +148,13 @@ struct ShortcutsControllerTests {
     try #require(window.makeFirstResponder(input))
     try #require(preferences.recorder.isRecording)
     preferences.recorder.record(createShortcut(keyCode: 8), inputOnly: false)
-    preferences.recorder.finish()
-    #expect(!preferences.recorder.isRecording)
+    // タブを戻したとき、前に編集した欄で勝手にキー記録を再開しない。
+    for index in [1, 0] {
+      tabBar.selectedSegment = index
+      try #require(tabBar.sendAction(tabBar.action, to: tabBar.target))
+      #expect(tabs.selectedTabViewItemIndex == index)
+      #expect(!preferences.recorder.isRecording)
+    }
     #expect(mappings.shortcut(at: 1, for: .input)?.keyCode == 8)
     #expect(mappings.shortcut(at: 0, for: .input)?.keyCode == 55)
 
@@ -105,6 +163,7 @@ struct ShortcutsControllerTests {
     enable.state = .off
     enable.sendAction(enable.action, to: enable.target)
     #expect(!mappings.isEnabled(at: 1))
+    #expect(input.textColor == .secondaryLabelColor)
 
     let menu = try #require(
       table.view(atColumn: 3, row: 0, makeIfNecessary: true)?.subviews.first as? MappingMenu)
@@ -114,6 +173,33 @@ struct ShortcutsControllerTests {
     #expect(mappings.shortcut(at: 0, for: .input)?.keyCode == 8)
     shortcuts.addRow(shortcuts)
     #expect(table.numberOfRows == 2)
+  }
+
+  @Test func resizingTheListExpandsKeyColumnsAndKeepsControlsVisible() {
+    _ = NSApplication.shared
+    let page = NSView(frame: NSRect(x: 0, y: 0, width: 580, height: 320))
+    let scroll = NSScrollView(frame: page.bounds)
+    let table = NSTableView(frame: page.bounds)
+    for name in ["enable", "input", "output", "mapping-menu"] {
+      table.addTableColumn(NSTableColumn(identifier: .init(name)))
+    }
+    scroll.documentView = table
+    let empty = PreferenceLayout.note("No mappings")
+    PreferenceLayout.installTable(
+      table, in: page, title: "Mappings", detail: PreferenceLayout.note("Hint"), emptyLabel: empty,
+      rowHeight: 34, fixedColumns: ["enable", "mapping-menu"])
+    page.layoutSubtreeIfNeeded()
+    #expect(!empty.isHidden)
+    #expect(!scroll.hasHorizontalScroller)
+    let widths = table.tableColumns.map(\.width)
+    page.setFrameSize(NSSize(width: 850, height: 500))
+    page.layoutSubtreeIfNeeded()
+    let wider = table.tableColumns.map(\.width)
+    #expect(wider[0] == widths[0])
+    #expect(wider[1] > widths[1])
+    #expect(wider[2] > widths[2])
+    #expect(wider[3] == widths[3])
+    #expect(table.rect(ofColumn: 3).maxX <= scroll.contentSize.width)
   }
 
   @Test func rowChangesKeepEditorsBoundToTheirCurrentRowWithoutReloadingTheTable() throws {

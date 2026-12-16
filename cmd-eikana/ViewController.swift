@@ -18,7 +18,7 @@ class ViewController: NSViewController {
 
   var settings: GeneralSettings?
 
-  private let loginMessage = NSTextField(wrappingLabelWithString: "")
+  private let loginMessage = PreferenceLayout.note("")
   private lazy var settingsButton = NSButton(
     title: NSLocalizedString("login.openSettings", comment: "Open Login Items"),
     target: self, action: #selector(openLoginItems))
@@ -26,18 +26,28 @@ class ViewController: NSViewController {
   override func viewDidLoad() {
     super.viewDidLoad()
 
-    loginMessage.textColor = .secondaryLabelColor
-    loginMessage.translatesAutoresizingMaskIntoConstraints = false
-    settingsButton.translatesAutoresizingMaskIntoConstraints = false
-    view.addSubview(loginMessage)
-    view.addSubview(settingsButton)
-    NSLayoutConstraint.activate([
-      loginMessage.topAnchor.constraint(equalTo: view.topAnchor, constant: 70),
-      loginMessage.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
-      loginMessage.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
-      settingsButton.topAnchor.constraint(equalTo: loginMessage.bottomAnchor, constant: 8),
-      settingsButton.leadingAnchor.constraint(equalTo: loginMessage.leadingAnchor),
-    ])
+    guard let showIcon, let lunchAtStartup else { return }
+    let heading = PreferenceLayout.heading(
+      NSLocalizedString("general.title", comment: "General settings heading"))
+    let iconHint = PreferenceLayout.note(
+      NSLocalizedString("general.iconHint", comment: "Reopen when the icon is hidden"))
+    let separator = NSBox()
+    separator.boxType = .separator
+    func option(_ button: NSButton, detail: NSTextField) -> NSStackView {
+      button.font = .systemFont(ofSize: 13, weight: .medium)
+      let text = NSStackView(views: [detail])
+      text.edgeInsets = NSEdgeInsets(top: 0, left: 22, bottom: 0, right: 0)
+      return PreferenceLayout.stack([button, text], spacing: 4)
+    }
+    let options = PreferenceLayout.stack(
+      [
+        option(showIcon, detail: iconHint), separator, option(lunchAtStartup, detail: loginMessage),
+      ],
+      spacing: 16)
+    let buttons = NSStackView(views: [settingsButton, NSView()])
+    let content = PreferenceLayout.stack(
+      [heading, PreferenceLayout.group(options, padding: 16), buttons], spacing: 14)
+    PreferenceLayout.install(content, in: view, fillHeight: false)
     NotificationCenter.default.addObserver(
       self, selector: #selector(applicationDidBecomeActive(_:)),
       name: NSApplication.didBecomeActiveNotification, object: nil)
@@ -67,10 +77,11 @@ class ViewController: NSViewController {
         let message = NSLocalizedString("login.failed", comment: "Failed to change login item")
         loginMessage.stringValue = "\(message) \(error)"
       } else {
-        loginMessage.stringValue = ""
+        loginMessage.stringValue = NSLocalizedString(
+          "general.loginHint", comment: "Launch at login")
       }
     }
-    settingsButton.isHidden = loginMessage.stringValue.isEmpty
+    settingsButton.isHidden = status != .requiresApproval && settings?.loginItem.lastError == nil
   }
 
   @objc private func openLoginItems() {

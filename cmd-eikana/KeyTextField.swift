@@ -47,6 +47,12 @@ class KeyTextField: NSComboBox {
   func capture(_ value: KeyboardShortcut) {
     shortcut = value
     stringValue = value.toString()
+    toolTip = stringValue
+  }
+
+  // 無効な割り当てもそのまま編集できるよう、文字色だけを変える。
+  func showMappingEnabled(_ enabled: Bool) {
+    textColor = enabled ? .labelColor : .secondaryLabelColor
   }
 
   override func becomeFirstResponder() -> Bool {

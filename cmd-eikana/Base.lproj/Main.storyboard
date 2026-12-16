@@ -911,6 +911,8 @@
                         </subviews>
                     </view>
                     <connections>
+                        <outlet property="addButton" destination="NQz-8a-sEy" id="Qjn-W1-Bk9"/>
+                        <outlet property="quitButton" destination="njp-cJ-inK" id="FA4-8m-XWb"/>
                         <outlet property="tableView" destination="wr4-vJ-30a" id="Nqz-VY-AHW"/>
                     </connections>
                 </viewController>
@@ -1009,6 +1011,7 @@
                         </subviews>
                     </view>
                     <connections>
+                        <outlet property="detailLabel" destination="ea1-22-ULP" id="cKp-07-Rai"/>
                         <outlet property="tableView" destination="pHp-lE-BfK" id="2Lc-lf-cit"/>
                     </connections>
                 </viewController>

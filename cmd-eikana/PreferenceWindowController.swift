@@ -17,12 +17,11 @@ class PreferenceWindowController: NSWindowController, NSWindowDelegate {
   static func make(
     mappings: MappingStore, applications: ApplicationList, general: GeneralSettings
   ) -> PreferenceWindowController {
-    let storyboard = NSStoryboard(name: "Main", bundle: nil)
+    let storyboard = NSStoryboard(name: "Main", bundle: Bundle(for: self))
     guard
       let controller = storyboard.instantiateController(withIdentifier: "Preference")
         as? PreferenceWindowController
     else { preconditionFailure("Main.storyboard: PreferenceWindowController") }
-    controller.window?.title = "cmd-eikana"
     controller.configure(mappings: mappings, applications: applications, general: general)
     return controller
   }
@@ -34,18 +33,40 @@ class PreferenceWindowController: NSWindowController, NSWindowDelegate {
       assertionFailure("Main.storyboard: NSTabViewController")
       return
     }
-    for item in tabs.tabViewItems {
+    let tabBar = PreferenceLayout.configureTabs(tabs)
+    tabBar?.target = self
+    tabBar?.action = #selector(selectTab(_:))
+    for (index, item) in tabs.tabViewItems.enumerated() {
+      let symbol: String
       switch item.viewController {
       case let shortcuts as ShortcutsController:
+        symbol = "keyboard"
         shortcuts.configure(mappings: mappings, recorder: recorder)
       case let exclusions as ExclusionAppsController:
+        symbol = "app.badge"
         exclusions.applications = applications
       case let controller as ViewController:
+        symbol = "gearshape"
         controller.settings = general
       default:
-        break
+        continue
       }
+      tabBar?.setImage(
+        NSImage(systemSymbolName: symbol, accessibilityDescription: nil), forSegment: index)
     }
+    window?.title = "cmd-eikana"
+    window?.titlebarAppearsTransparent = true
+    window?.setContentSize(NSSize(width: 620, height: 384))
+    window?.contentMinSize = NSSize(width: 580, height: 346)
+  }
+
+  @objc private func selectTab(_ sender: NSSegmentedControl) {
+    guard let tabs = contentViewController as? NSTabViewController,
+      tabs.tabViewItems.indices.contains(sender.selectedSegment)
+    else { return }
+    // AppKit がタブごとのフォーカスを記憶する前に、キー入力を確定する。
+    recorder.finish()
+    tabs.selectedTabViewItemIndex = sender.selectedSegment
   }
 
   func showAndActivate(_ sender: AnyObject?) {
