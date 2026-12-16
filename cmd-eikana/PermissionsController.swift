@@ -6,8 +6,8 @@
 //  Copyright (c) 2026 Wis
 //
 
-import Cocoa
 @preconcurrency import ApplicationServices
+import Cocoa
 @preconcurrency import CoreGraphics
 
 @MainActor
@@ -16,152 +16,144 @@ protocol PermissionGuidePresenting: AnyObject {
 }
 
 @MainActor
+protocol KeyEventWatching: AnyObject {
+  var isWatching: Bool { get }
+  var onKeyboardEvent: (() -> Void)? { get set }
+  func startWatching() -> Bool
+  func stopWatching()
+}
+
+extension KeyEvent: KeyEventWatching {}
+
+@MainActor
 final class PermissionsController: NSObject {
   struct Environment {
-    var splitPermissions: () -> Bool
-    var axTrusted: () -> Bool
-    var listenEventAccess: () -> Bool
-    var postEventAccess: () -> Bool
+    var permissions: () -> KeyEventPermissions
     var requestPermissions: () -> Void
   }
 
   private let environment: Environment
   private let presenter: PermissionGuidePresenting
-  private let startWatching: () -> Bool
+  private let watcher: KeyEventWatching
 
   private var timer: Timer?
-  private var trustedAtLaunch = false
-  private var hasHeardEvent = false
+  private var previousPermissions: KeyEventPermissions?
   private var guideShown = false
+  private var receivedKeyboardEvent = false
+  private(set) var status: KeyEventPermissionStatus = .notGranted
 
-  init(
-    environment: Environment,
-    presenter: PermissionGuidePresenting,
-    startWatching: @escaping () -> Bool
-  ) {
+  init(environment: Environment, presenter: PermissionGuidePresenting, watcher: KeyEventWatching) {
     self.environment = environment
     self.presenter = presenter
-    self.startWatching = startWatching
+    self.watcher = watcher
     super.init()
   }
 
-  var status: KeyEventPermissionStatus {
-    resolveKeyEventPermissionStatus(
-      splitPermissions: environment.splitPermissions(),
-      axTrusted: environment.axTrusted(),
-      listenEventAccess: environment.listenEventAccess(),
-      postEventAccess: environment.postEventAccess(),
-      heardEvent: hasHeardEvent,
-      trustedAtLaunch: trustedAtLaunch)
-  }
-
   func start() {
-    trustedAtLaunch = environment.axTrusted()
-    environment.requestPermissions()
-
-    let current = status
-    if environment.splitPermissions(), current != .granted {
-      showPermissionGuide()
+    watcher.onKeyboardEvent = { [weak self] in
+      guard let self, self.status == .waitingForInput else { return }
+      self.receivedKeyboardEvent = true
+      self.status = .granted
     }
-
-    if current == .granted {
-      if !startWatching() {
-        scheduleTimer()
-      }
-    } else {
-      if current == .limited || current == .pending {
-        _ = startWatching()
-      }
-      scheduleTimer()
+    environment.requestPermissions()
+    refresh()
+    if previousPermissions?.splitPermissions == true, status != .granted, status != .waitingForInput
+    {
+      showPermissionGuide()
     }
   }
 
   func stop() {
     timer?.invalidate()
     timer = nil
-  }
-
-  func recordEventReceived() {
-    hasHeardEvent = true
+    watcher.onKeyboardEvent = nil
+    watcher.stopWatching()
+    previousPermissions = nil
+    receivedKeyboardEvent = false
+    status = .notGranted
   }
 
   func showPermissionGuide(force: Bool = false) {
-    if !force && guideShown {
-      return
-    }
+    if !force && guideShown { return }
+    if force { refresh() }
     guideShown = true
     presenter.present(status: status)
   }
 
-  private func scheduleTimer() {
-    guard timer == nil else { return }
-    timer = Timer.scheduledTimer(
-      timeInterval: 1.0,
-      target: self,
-      selector: #selector(PermissionsController.checkPermission(_:)),
-      userInfo: nil,
-      repeats: true)
+  @objc private func checkPermission(_ timer: Timer) {
+    refresh()
   }
 
-  @objc private func checkPermission(_ timer: Timer) {
-    let current = status
-    switch current {
-    case .granted:
-      if startWatching() {
-        stop()
-      }
-    case .limited, .pending:
-      // Choose Apps でも AXIsProcessTrusted は true になるため、
-      // タップを作って実際にイベントが届くかでフルコントロールを判定する。
-      if environment.axTrusted() {
-        _ = startWatching()
-      }
-    case .notGranted:
-      break
+  func refresh() {
+    let permissions = environment.permissions()
+    if let previousPermissions, permissions != previousPermissions {
+      // 作成時に許可されなかったイベント種別は、既存のタップには追加されない。
+      watcher.stopWatching()
+      receivedKeyboardEvent = false
     }
+    previousPermissions = permissions
+
+    if let missing = permissions.missingPermission {
+      status = missing
+    } else {
+      let alreadyWatching = watcher.isWatching
+      if !alreadyWatching { receivedKeyboardEvent = false }
+      if !alreadyWatching && !watcher.startWatching() {
+        status = .monitoringFailed
+      } else if !permissions.listenEventAccess && !receivedKeyboardEvent {
+        // 27.3では入力監視の事前確認がfalseでも、フルコントロールで受信できる場合がある。
+        status = .waitingForInput
+      } else {
+        status = .granted
+      }
+    }
+
+    // 常駐中の権限変更も検出する。監視開始の再試行時のみ間隔を短くする。
+    let interval: TimeInterval = watcher.isWatching ? 10 : 1
+    guard timer?.timeInterval != interval else { return }
+    timer?.invalidate()
+    timer = Timer.scheduledTimer(
+      timeInterval: interval, target: self, selector: #selector(checkPermission(_:)),
+      userInfo: nil, repeats: true)
+    timer?.tolerance = interval * 0.2
   }
 }
 
 extension PermissionsController.Environment {
+  // SDK 27.0 でもビルドできるよう、27.3 で追加された全アプリ指定を文字列で渡す。
+  private static func checkTrust(allApplications: Bool, prompt: Bool) -> Bool {
+    var options: [String: Any] = ["AXTrustedCheckOptionPrompt": prompt]
+    if allApplications {
+      options["AXTrustedCheckOptionTargetBundleIdentifier"] = "*"
+    }
+    return AXIsProcessTrustedWithOptions(options as CFDictionary)
+  }
+
   @MainActor
   static func live() -> Self {
-    Self(
-      splitPermissions: {
-        if #available(macOS 27.3, *) {
-          return true
-        }
-        return false
-      },
-      axTrusted: {
-        AXIsProcessTrusted()
-      },
-      listenEventAccess: {
-        CGPreflightListenEventAccess()
-      },
-      postEventAccess: {
-        CGPreflightPostEventAccess()
+    let split: Bool
+    if #available(macOS 27.3, *) {
+      split = true
+    } else {
+      split = false
+    }
+
+    return Self(
+      permissions: {
+        let trusted = AXIsProcessTrusted()
+        return KeyEventPermissions(
+          splitPermissions: split,
+          axTrusted: trusted,
+          allApplicationsTrusted: split
+            ? checkTrust(allApplications: true, prompt: false) : trusted,
+          listenEventAccess: CGPreflightListenEventAccess(),
+          postEventAccess: split && CGPreflightPostEventAccess()
+        )
       },
       requestPermissions: {
-        if !CGPreflightListenEventAccess() {
-          _ = CGRequestListenEventAccess()
-        }
-
-        if #available(macOS 27.3, *) {
-          if !CGPreflightPostEventAccess() {
-            _ = CGRequestPostEventAccess()
-          }
-          // kAXTrustedCheckOptionTargetBundleIdentifier / kAXTrustedCheckTargetAllApplications
-          // は macOS 27.3 SDK で追加されたため、SDK 27.0 (Xcode 27.1) でもビルドできるよう
-          // 文字列キーと値で指定する。
-          let options: [String: Any] = [
-            "AXTrustedCheckOptionPrompt": true,
-            "AXTrustedCheckOptionTargetBundleIdentifier": "*",
-          ]
-          _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
-        } else {
-          let options: CFDictionary = ["AXTrustedCheckOptionPrompt": true] as NSDictionary
-          _ = AXIsProcessTrustedWithOptions(options)
-        }
+        if !CGPreflightListenEventAccess() { _ = CGRequestListenEventAccess() }
+        if split && !CGPreflightPostEventAccess() { _ = CGRequestPostEventAccess() }
+        _ = checkTrust(allApplications: split, prompt: true)
       }
     )
   }

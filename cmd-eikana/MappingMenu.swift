@@ -14,38 +14,28 @@ import Cocoa
 class MappingMenu: NSPopUpButton {
   var row: Int?
 
-  func up() {
-    if let row = self.row, row - 1 != -1 {
-      let keyMapping = keyMappingList[row]
+  // Main.storyboard の各項目の tag。タイトルは表示のみに使う。
+  enum Operation: Int {
+    case top = 1
+    case up = 2
+    case down = 3
+    case bottom = 4
+    case remove = 5
 
-      keyMappingList[row] = keyMappingList[row - 1]
-      keyMappingList[row - 1] = keyMapping
-    }
-  }
-  func move(_ targetIndex: Int) {
-    var index = targetIndex
-    if let row = self.row {
-      let keyMapping = keyMappingList[row]
-
-      if index < 0 {
-        index = 0
-      } else if index > keyMappingList.count - 1 {
-        index = keyMappingList.count - 1
+    func apply(to mappings: inout [KeyMapping], row: Int) {
+      guard mappings.indices.contains(row) else { return }
+      let target: Int
+      switch self {
+      case .top: target = 0
+      case .up: target = max(0, row - 1)
+      case .down: target = min(mappings.count - 1, row + 1)
+      case .bottom: target = mappings.count - 1
+      case .remove:
+        mappings.remove(at: row)
+        return
       }
-
-      keyMappingList.remove(at: row)
-      keyMappingList.insert(keyMapping, at: index)
+      let mapping = mappings.remove(at: row)
+      mappings.insert(mapping, at: target)
     }
-  }
-  func down() {
-    if let row = self.row, row + 1 != keyMappingList.count {
-      let keyMapping = keyMappingList[row]
-
-      keyMappingList[row] = keyMappingList[row + 1]
-      keyMappingList[row + 1] = keyMapping
-    }
-  }
-  func remove() {
-    keyMappingList.remove(at: self.row!)
   }
 }

@@ -22,14 +22,6 @@ func saveKeyMappings() {
 @MainActor
 func keyMappingListToShortcutList() {
   shortcutList = Dictionary(grouping: keyMappingList.filter(\.enable)) { $0.input.keyCode }
-
-  #if DEBUG
-    for (key, mappings) in shortcutList {
-      for val in mappings {
-        print("\(key): \(val.input.toString()) => \(val.output.toString())")
-      }
-    }
-  #endif
 }
 
 @objc(ShortcutsController)
@@ -65,7 +57,7 @@ class ShortcutsController: NSViewController, NSTableViewDataSource, NSTableViewD
         button.row = row
 
         button.target = self
-        button.action = #selector(ShortcutsController.remove(_:))
+        button.action = #selector(ShortcutsController.performMenuAction(_:))
       }
       if id.rawValue == "enable" {
         let button = cell.subviews[0] as! NSButton
@@ -85,24 +77,12 @@ class ShortcutsController: NSViewController, NSTableViewDataSource, NSTableViewD
     tableRreload()
   }
 
-  @objc func remove(_ sender: MappingMenu) {
+  @objc func performMenuAction(_ sender: MappingMenu) {
+    guard let row = sender.row, let tag = sender.selectedItem?.tag,
+      let operation = MappingMenu.Operation(rawValue: tag)
+    else { return }
     activeKeyTextField?.blur()
-
-    switch sender.selectedItem!.title {
-    case "この項目を削除", "remove":
-      sender.remove()
-    case "最上部に移動", "move to the top":
-      sender.move(0)
-    case "1つ上に移動", "move one up":
-      sender.move(sender.row! - 1)
-    case "1つ下に移動", "move one down":
-      sender.move(sender.row! + 1)
-    case "最下部に移動", "move to bottom":
-      sender.move(keyMappingList.count - 1)
-    default:
-      break
-    }
-
+    operation.apply(to: &keyMappingList, row: row)
     tableRreload()
   }
 

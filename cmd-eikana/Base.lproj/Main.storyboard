@@ -723,7 +723,7 @@
                                     <rect key="frame" x="1" y="1" width="408" height="201"/>
                                     <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                                     <subviews>
-                                        <tableView verticalHuggingPriority="750" allowsExpansionToolTips="YES" columnAutoresizingStyle="lastColumnOnly" selectionHighlightStyle="none" alternatingRowBackgroundColors="YES" columnSelection="YES" columnReordering="NO" multipleSelection="NO" autosaveColumns="NO" rowSizeStyle="automatic" headerView="gjn-0M-XP2" viewBased="YES" id="wr4-vJ-30a">
+                                        <tableView verticalHuggingPriority="750" allowsExpansionToolTips="YES" columnAutoresizingStyle="lastColumnOnly" selectionHighlightStyle="none" alternatingRowBackgroundColors="YES" columnReordering="NO" multipleSelection="NO" autosaveColumns="NO" rowSizeStyle="automatic" headerView="gjn-0M-XP2" viewBased="YES" id="wr4-vJ-30a">
                                             <rect key="frame" x="0.0" y="0.0" width="408" height="178"/>
                                             <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                                             <size key="intercellSpacing" width="3" height="2"/>
@@ -854,16 +854,16 @@
                                                                         <menu key="menu" id="BOb-Li-1q3">
                                                                             <items>
                                                                                 <menuItem title="…" state="on" hidden="YES" id="hM9-HT-fqx"/>
-                                                                                <menuItem title="move to the top" id="SPl-n7-KTj">
+                                                                                <menuItem title="move to the top" tag="1" id="SPl-n7-KTj">
                                                                                     <modifierMask key="keyEquivalentModifierMask"/>
                                                                                 </menuItem>
-                                                                                <menuItem title="move one up" id="5K6-xN-Jic"/>
-                                                                                <menuItem title="move one down" id="fY1-dw-1o1"/>
-                                                                                <menuItem title="move to bottom" id="EUh-qz-H2g">
+                                                                                <menuItem title="move one up" tag="2" id="5K6-xN-Jic"/>
+                                                                                <menuItem title="move one down" tag="3" id="fY1-dw-1o1"/>
+                                                                                <menuItem title="move to bottom" tag="4" id="EUh-qz-H2g">
                                                                                     <modifierMask key="keyEquivalentModifierMask"/>
                                                                                 </menuItem>
                                                                                 <menuItem isSeparatorItem="YES" id="VSb-Dd-g0X"/>
-                                                                                <menuItem title="remove" id="502-f2-l6k">
+                                                                                <menuItem title="remove" tag="5" id="502-f2-l6k">
                                                                                     <modifierMask key="keyEquivalentModifierMask"/>
                                                                                 </menuItem>
                                                                             </items>
@@ -1051,7 +1051,6 @@
                     <connections>
                         <outlet property="lunchAtStartup" destination="a6E-DH-qqL" id="w9n-De-W85"/>
                         <outlet property="showIcon" destination="UcU-gG-BmS" id="GbK-wC-gej"/>
-                        <outlet property="tableView" destination="pHp-lE-BfK" id="AvL-ae-1yN"/>
                     </connections>
                 </viewController>
                 <customObject id="PRd-gs-VTn" userLabel="First Responder" customClass="NSResponder" sceneMemberID="firstResponder"/>

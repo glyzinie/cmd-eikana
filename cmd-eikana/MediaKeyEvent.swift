@@ -17,6 +17,7 @@ class MediaKeyEvent: NSObject {
   var keyCode: Int
   var flags: CGEventFlags
   var keyDown: Bool
+  var isRepeat: Bool { nsEvent.data1 & 1 != 0 }
 
   init?(_ event: CGEvent) {
     if event.type.rawValue != UInt32(NX_SYSDEFINED) {

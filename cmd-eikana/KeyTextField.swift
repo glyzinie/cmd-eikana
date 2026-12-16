@@ -19,6 +19,11 @@ class KeyTextField: NSComboBox {
   var saveAddress: (row: Int, id: String)?
   var isAllowModifierOnly = true
 
+  func capture(_ value: KeyboardShortcut) {
+    shortcut = value
+    stringValue = value.toString()
+  }
+
   override func becomeFirstResponder() -> Bool {
     let became = super.becomeFirstResponder()
     if became {
@@ -42,20 +47,20 @@ class KeyTextField: NSComboBox {
       if let symbolichotkeys = UserDefaults(suiteName: "com.apple.symbolichotkeys.plist")?.object(
         forKey: "AppleSymbolicHotKeys") as? NSDictionary,
         let parameters = symbolichotkeys.value(forKeyPath: "60.value.parameters") as? [Int],
-        parameters.count >= 3
+        parameters.count >= 3, let code = CGKeyCode(exactly: parameters[1]),
+        let flags = UInt64(exactly: parameters[2])
       {
-        shortcut = KeyboardShortcut(
-          keyCode: CGKeyCode(parameters[1]), flags: CGEventFlags(rawValue: UInt64(parameters[2])))
+        shortcut = KeyboardShortcut(keyCode: code, flags: CGEventFlags(rawValue: flags))
       }
     case "入力メニューの次のソースを選択", "select next source in input menu",
       "Select next source in input menu":
       if let symbolichotkeys = UserDefaults(suiteName: "com.apple.symbolichotkeys.plist")?.object(
         forKey: "AppleSymbolicHotKeys") as? NSDictionary,
         let parameters = symbolichotkeys.value(forKeyPath: "61.value.parameters") as? [Int],
-        parameters.count >= 3
+        parameters.count >= 3, let code = CGKeyCode(exactly: parameters[1]),
+        let flags = UInt64(exactly: parameters[2])
       {
-        shortcut = KeyboardShortcut(
-          keyCode: CGKeyCode(parameters[1]), flags: CGEventFlags(rawValue: UInt64(parameters[2])))
+        shortcut = KeyboardShortcut(keyCode: code, flags: CGEventFlags(rawValue: flags))
       }
     case "Disable", "無効":
       shortcut = KeyboardShortcut(keyCode: CGKeyCode(999))

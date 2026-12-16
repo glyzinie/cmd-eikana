@@ -33,22 +33,11 @@ class KeyboardShortcut: NSObject {
 
     super.init()
   }
-  init?(dictionary: [AnyHashable: Any]) {
-    if let keyCodeInt = dictionary["keyCode"] as? Int,
-      let eventFlagsInt = dictionary["flags"] as? Int
-    {
-
-      self.flags = CGEventFlags(rawValue: UInt64(eventFlagsInt))
-      self.keyCode = CGKeyCode(keyCodeInt)
-
-      super.init()
-    } else {
-      self.keyCode = 0
-      self.flags = CGEventFlags(rawValue: 0)
-
-      super.init()
-      return nil
-    }
+  convenience init?(dictionary: [AnyHashable: Any]) {
+    guard let rawCode = dictionary["keyCode"] as? Int, let code = CGKeyCode(exactly: rawCode),
+      let rawFlags = dictionary["flags"] as? Int, let flags = UInt64(exactly: rawFlags)
+    else { return nil }
+    self.init(keyCode: code, flags: CGEventFlags(rawValue: flags))
   }
 
   func toDictionary() -> [AnyHashable: Any] {
@@ -120,17 +109,10 @@ class KeyboardShortcut: NSObject {
     return self.flags.rawValue & CGEventFlags.maskAlphaShift.rawValue != 0 && keyCode != 57
   }
 
-  func postEvent() {
-    let loc = CGEventTapLocation.cghidEventTap
-
-    let keyDownEvent = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: true)!
-    let keyUpEvent = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: false)!
-
-    keyDownEvent.flags = flags
-    keyUpEvent.flags = CGEventFlags()
-
-    keyDownEvent.post(tap: loc)
-    keyUpEvent.post(tap: loc)
+  func event(keyDown: Bool) -> CGEvent? {
+    let event = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: keyDown)
+    event?.flags = flags
+    return event
   }
 
   func isCover(_ shortcut: KeyboardShortcut) -> Bool {

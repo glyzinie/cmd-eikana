@@ -9,40 +9,78 @@
 //
 
 import Cocoa
+import ServiceManagement
 
 @objc(ViewController)
-class ViewController: NSViewController, NSTableViewDataSource, NSTableViewDelegate {
-  let userDefaults = UserDefaults.standard
-
+class ViewController: NSViewController {
   @IBOutlet weak var showIcon: NSButton!
   @IBOutlet weak var lunchAtStartup: NSButton!
 
+  private let loginMessage = NSTextField(wrappingLabelWithString: "")
+  private lazy var settingsButton = NSButton(
+    title: NSLocalizedString("login.openSettings", comment: "Open Login Items"),
+    target: self, action: #selector(openLoginItems))
+
   override func viewDidLoad() {
     super.viewDidLoad()
-    // Do any additional setup after loading the view.
+    showIcon.state = UserDefaults.standard.bool(forKey: "showIcon") ? .on : .off
 
-    let showIconState = userDefaults.object(forKey: "showIcon") as? Int ?? 1
-    showIcon.state = NSControl.StateValue(rawValue: showIconState)
-
-    lunchAtStartup.state = NSControl.StateValue(
-      rawValue: userDefaults.integer(forKey: "lunchAtStartup"))
+    loginMessage.textColor = .secondaryLabelColor
+    loginMessage.translatesAutoresizingMaskIntoConstraints = false
+    settingsButton.translatesAutoresizingMaskIntoConstraints = false
+    view.addSubview(loginMessage)
+    view.addSubview(settingsButton)
+    NSLayoutConstraint.activate([
+      loginMessage.topAnchor.constraint(equalTo: view.topAnchor, constant: 70),
+      loginMessage.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
+      loginMessage.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
+      settingsButton.topAnchor.constraint(equalTo: loginMessage.bottomAnchor, constant: 8),
+      settingsButton.leadingAnchor.constraint(equalTo: loginMessage.leadingAnchor),
+    ])
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(applicationDidBecomeActive(_:)),
+      name: NSApplication.didBecomeActiveNotification, object: nil)
   }
 
-  override var representedObject: Any? {
-    didSet {
-      // Update the view, if already loaded.
+  override func viewWillAppear() {
+    super.viewWillAppear()
+    displayLoginItem(LoginItem.shared.refresh())
+  }
+
+  @objc private func applicationDidBecomeActive(_ notification: Notification) {
+    guard view.window?.isVisible == true else { return }
+    displayLoginItem(LoginItem.shared.refresh())
+  }
+
+  private func displayLoginItem(_ status: SMAppService.Status) {
+    lunchAtStartup.allowsMixedState = status == .requiresApproval
+    switch status {
+    case .requiresApproval:
+      lunchAtStartup.state = .mixed
+      loginMessage.stringValue = NSLocalizedString("login.approval", comment: "Login item approval")
+    default:
+      lunchAtStartup.state = status == .enabled ? .on : .off
+      if let error = LoginItem.shared.lastError {
+        let message = NSLocalizedString("login.failed", comment: "Failed to change login item")
+        loginMessage.stringValue = "\(message) \(error)"
+      } else {
+        loginMessage.stringValue = ""
+      }
     }
+    settingsButton.isHidden = loginMessage.stringValue.isEmpty
+  }
+
+  @objc private func openLoginItems() {
+    SMAppService.openSystemSettingsLoginItems()
   }
 
   @IBAction func clickShowIcon(_ sender: AnyObject) {
-    statusItem.isVisible = (showIcon.state == NSControl.StateValue.on)
-    userDefaults.set(showIcon.state, forKey: "showIcon")
+    statusItem.isVisible = showIcon.state == .on
+    UserDefaults.standard.set(statusItem.isVisible, forKey: "showIcon")
   }
-  @IBAction func clickLunchAtStartup(_ sender: AnyObject) {
-    setLaunchAtStartup(lunchAtStartup.state == NSControl.StateValue.on)
-    userDefaults.set(lunchAtStartup.state, forKey: "lunchAtStartup")
-  }
-  @IBAction func test(_ sender: Any) {
 
+  @IBAction func clickLunchAtStartup(_ sender: AnyObject) {
+    let enable = !lunchAtStartup.allowsMixedState && lunchAtStartup.state == .on
+    displayLoginItem(LoginItem.shared.setEnabled(enable))
   }
 }

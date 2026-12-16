@@ -1,101 +1,48 @@
-//
-//  PermissionTests.swift
-//  cmd-eikanaTests
-//
-
 import Testing
 
 @testable import cmd_eikana
 
 struct PermissionTests {
+  private var permissions = KeyEventPermissions(
+    splitPermissions: true, axTrusted: true, allApplicationsTrusted: true,
+    listenEventAccess: true, postEventAccess: true)
 
-  @Test func legacyRequiresAccessibilityAndInputMonitoring() {
-    #expect(
-      resolveKeyEventPermissionStatus(
-        splitPermissions: false,
-        axTrusted: true,
-        listenEventAccess: true,
-        postEventAccess: false,
-        heardEvent: false,
-        trustedAtLaunch: true
-      ) == .granted)
-    #expect(
-      resolveKeyEventPermissionStatus(
-        splitPermissions: false,
-        axTrusted: true,
-        listenEventAccess: false,
-        postEventAccess: true,
-        heardEvent: true,
-        trustedAtLaunch: true
-      ) == .notGranted)
-    #expect(
-      resolveKeyEventPermissionStatus(
-        splitPermissions: false,
-        axTrusted: false,
-        listenEventAccess: true,
-        postEventAccess: true,
-        heardEvent: true,
-        trustedAtLaunch: false
-      ) == .notGranted)
+  @Test func legacyShowsTheMissingPermission() {
+    var state = permissions
+    state.splitPermissions = false
+    state.axTrusted = false
+    state.listenEventAccess = false
+    state.postEventAccess = false
+    #expect(state.missingPermission == .legacyAccessibility)
+    state.axTrusted = true
+    #expect(state.missingPermission == .inputMonitoring)
+    #expect(state.missingPermission?.settingsPane == "Privacy_ListenEvent")
+    state.listenEventAccess = true
+    #expect(state.missingPermission == nil)
   }
 
   @Test func splitPermissionsRequiresAccessibilityTrust() {
-    #expect(
-      resolveKeyEventPermissionStatus(
-        splitPermissions: true,
-        axTrusted: false,
-        listenEventAccess: true,
-        postEventAccess: true,
-        heardEvent: true,
-        trustedAtLaunch: false
-      ) == .notGranted)
+    var state = permissions
+    state.axTrusted = false
+    #expect(state.missingPermission == .notGranted)
   }
 
-  @Test func fullOverrideIsGrantedByPostEventAccess() {
-    #expect(
-      resolveKeyEventPermissionStatus(
-        splitPermissions: true,
-        axTrusted: true,
-        listenEventAccess: false,
-        postEventAccess: true,
-        heardEvent: false,
-        trustedAtLaunch: true
-      ) == .granted)
+  @Test func chooseAppsIsInsufficientEvenWithPostingAccess() {
+    var state = permissions
+    state.allApplicationsTrusted = false
+    #expect(state.missingPermission == .limited)
   }
 
-  @Test func heardEventProvesFullOverride() {
-    #expect(
-      resolveKeyEventPermissionStatus(
-        splitPermissions: true,
-        axTrusted: true,
-        listenEventAccess: false,
-        postEventAccess: false,
-        heardEvent: true,
-        trustedAtLaunch: false
-      ) == .granted)
+  @Test func receivingInputDoesNotReplacePostingAccess() {
+    var state = permissions
+    state.postEventAccess = false
+    #expect(state.missingPermission == .pending)
   }
 
-  @Test func chooseAppsAtLaunchIsLimited() {
-    #expect(
-      resolveKeyEventPermissionStatus(
-        splitPermissions: true,
-        axTrusted: true,
-        listenEventAccess: false,
-        postEventAccess: false,
-        heardEvent: false,
-        trustedAtLaunch: true
-      ) == .limited)
-  }
-
-  @Test func grantDuringSessionIsPendingUntilEventArrives() {
-    #expect(
-      resolveKeyEventPermissionStatus(
-        splitPermissions: true,
-        axTrusted: true,
-        listenEventAccess: false,
-        postEventAccess: false,
-        heardEvent: false,
-        trustedAtLaunch: false
-      ) == .pending)
+  @Test func fullOverrideCanStartTapToConfirmKeyboardInput() {
+    var state = permissions
+    state.listenEventAccess = false
+    #expect(state.missingPermission == nil)
+    #expect(KeyEventPermissionStatus.waitingForInput.settingsPane == "Privacy_ListenEvent")
   }
 }

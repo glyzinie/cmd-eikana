@@ -8,13 +8,8 @@
 //  Copyright (c) 2026 Wis
 //
 
-// ログイン項目に追加、またはそこから削除するための関数
-
-import Cocoa
+import Foundation
 import ServiceManagement
-
-@MainActor private let loginItemService = SMAppService.loginItem(
-  identifier: "net.cmd-eikana-helper")
 
 /// バージョンアップ時に自動起動設定を再登録すべきか判定する
 /// - Parameters:
@@ -31,26 +26,71 @@ func shouldReregisterLaunchAtStartup(
   return launchAtStartupEnabled
 }
 
-@MainActor func setLaunchAtStartup(_ enabled: Bool) {
-  do {
-    if enabled {
-      guard loginItemService.status != .enabled && loginItemService.status != .requiresApproval
-      else {
-        print("Login item is already registered: \(loginItemService.status)")
-        return
-      }
-      try loginItemService.register()
-      print("Successfully registered login item.")
+@MainActor
+final class LoginItem {
+  static let shared: LoginItem = {
+    let service = SMAppService.loginItem(identifier: "net.cmd-eikana-helper")
+    return LoginItem(
+      defaults: .standard, readStatus: { service.status },
+      register: { try service.register() }, unregister: { try service.unregister() })
+  }()
+
+  private let defaults: UserDefaults
+  private let readStatus: () -> SMAppService.Status
+  private let register: () throws -> Void
+  private let unregister: () throws -> Void
+  private var previousStatus: SMAppService.Status?
+  private(set) var lastError: String?
+
+  init(
+    defaults: UserDefaults, readStatus: @escaping () -> SMAppService.Status,
+    register: @escaping () throws -> Void, unregister: @escaping () throws -> Void
+  ) {
+    self.defaults = defaults
+    self.readStatus = readStatus
+    self.register = register
+    self.unregister = unregister
+  }
+
+  func configureAtLaunch(currentVersion: String?) {
+    // 既存ユーザーの設定キーは綴りを含めて維持する。
+    let firstLaunch = defaults.object(forKey: "lunchAtStartup") == nil
+    let migrate = shouldReregisterLaunchAtStartup(
+      lastVersion: defaults.string(forKey: "lastLaunchVersion"),
+      currentVersion: currentVersion,
+      launchAtStartupEnabled: defaults.bool(forKey: "lunchAtStartup"))
+    if firstLaunch || migrate {
+      setEnabled(true)
     } else {
-      guard loginItemService.status == .enabled || loginItemService.status == .requiresApproval
-      else {
-        print("Login item is already unregistered.")
-        return
-      }
-      try loginItemService.unregister()
-      print("Successfully unregistered login item.")
+      refresh()
     }
-  } catch {
-    print("Failed to update login item: \(error)")
+    defaults.set(currentVersion, forKey: "lastLaunchVersion")
+  }
+
+  @discardableResult
+  func refresh() -> SMAppService.Status {
+    let status = readStatus()
+    if let previousStatus, status != previousStatus { lastError = nil }
+    previousStatus = status
+    defaults.set(status == .enabled, forKey: "lunchAtStartup")
+    return status
+  }
+
+  @discardableResult
+  func setEnabled(_ enabled: Bool) -> SMAppService.Status {
+    lastError = nil
+    let status = readStatus()
+    let registered = status == .enabled || status == .requiresApproval
+    do {
+      if enabled && !registered {
+        try register()
+      } else if !enabled && registered {
+        try unregister()
+      }
+    } catch {
+      lastError = error.localizedDescription
+    }
+    // 承認待ち・登録失敗の場合もOSが返す状態を表示、保存する。
+    return refresh()
   }
 }

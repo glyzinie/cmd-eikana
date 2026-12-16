@@ -1,133 +1,141 @@
-//
-//  PermissionsControllerTests.swift
-//  cmd-eikanaTests
-//
-
 import Testing
 
 @testable import cmd_eikana
 
 @MainActor
-private final class RecordingPermissionPresenter: PermissionGuidePresenting {
+private final class PermissionFixture: PermissionGuidePresenting, KeyEventWatching {
+  var permissions = KeyEventPermissions(
+    splitPermissions: true, axTrusted: true, allApplicationsTrusted: true,
+    listenEventAccess: true, postEventAccess: true)
   var statuses: [KeyEventPermissionStatus] = []
+  var requested = false
+  var isWatching = false
+  var canStart = true
+  var starts = 0
+  var stops = 0
+  var onKeyboardEvent: (() -> Void)?
 
-  func present(status: KeyEventPermissionStatus) {
-    statuses.append(status)
+  func present(status: KeyEventPermissionStatus) { statuses.append(status) }
+  func startWatching() -> Bool {
+    starts += 1
+    isWatching = canStart
+    return isWatching
+  }
+  func stopWatching() {
+    stops += 1
+    isWatching = false
+  }
+
+  func makeController() -> PermissionsController {
+    PermissionsController(
+      environment: .init(
+        permissions: { self.permissions },
+        requestPermissions: { self.requested = true }),
+      presenter: self, watcher: self)
   }
 }
 
 @MainActor
-@Suite(.serialized)
 struct PermissionsControllerTests {
-
-  private func makeEnvironment(
-    splitPermissions: Bool = true,
-    axTrusted: Bool,
-    listenEventAccess: Bool = false,
-    postEventAccess: Bool = false,
-    requestPermissions: @escaping () -> Void = {}
-  ) -> PermissionsController.Environment {
-    PermissionsController.Environment(
-      splitPermissions: { splitPermissions },
-      axTrusted: { axTrusted },
-      listenEventAccess: { listenEventAccess },
-      postEventAccess: { postEventAccess },
-      requestPermissions: requestPermissions
-    )
-  }
-
   @Test func notGrantedShowsGuideAndDoesNotStartWatching() {
-    let presenter = RecordingPermissionPresenter()
-    var requested = false
-    var watchCount = 0
-
-    let controller = PermissionsController(
-      environment: makeEnvironment(
-        axTrusted: false,
-        requestPermissions: { requested = true }
-      ),
-      presenter: presenter,
-      startWatching: {
-        watchCount += 1
-        return false
-      }
-    )
-
-    controller.start()
+    let fixture = PermissionFixture()
+    fixture.permissions.axTrusted = false
+    let controller = fixture.makeController()
     defer { controller.stop() }
-
-    #expect(requested)
-    #expect(presenter.statuses == [.notGranted])
-    #expect(watchCount == 0)
+    controller.start()
+    #expect(fixture.requested)
+    #expect(fixture.statuses == [.notGranted])
+    #expect(fixture.starts == 0)
   }
 
   @Test func grantedStartsWatchingWithoutShowingGuide() {
-    let presenter = RecordingPermissionPresenter()
-    var watchCount = 0
-
-    let controller = PermissionsController(
-      environment: makeEnvironment(
-        axTrusted: true,
-        postEventAccess: true
-      ),
-      presenter: presenter,
-      startWatching: {
-        watchCount += 1
-        return true
-      }
-    )
-
-    controller.start()
+    let fixture = PermissionFixture()
+    let controller = fixture.makeController()
     defer { controller.stop() }
-
-    #expect(presenter.statuses.isEmpty)
-    #expect(watchCount == 1)
+    controller.start()
+    controller.refresh()
+    #expect(fixture.statuses.isEmpty)
+    #expect(fixture.starts == 1)
     #expect(controller.status == .granted)
   }
 
-  @Test func limitedShowsLimitedGuideAndStartsTapForDetection() {
-    let presenter = RecordingPermissionPresenter()
-    var watchCount = 0
-
-    let controller = PermissionsController(
-      environment: makeEnvironment(
-        axTrusted: true,
-        postEventAccess: false
-      ),
-      presenter: presenter,
-      startWatching: {
-        watchCount += 1
-        return true
-      }
-    )
-
-    controller.start()
+  @Test func limitedPermissionsNeverStartAnIncompleteTap() {
+    let fixture = PermissionFixture()
+    fixture.permissions.allApplicationsTrusted = false
+    let controller = fixture.makeController()
     defer { controller.stop() }
-
-    #expect(presenter.statuses == [.limited])
-    #expect(watchCount == 1)
+    controller.start()
+    fixture.onKeyboardEvent?()
     #expect(controller.status == .limited)
-
-    controller.recordEventReceived()
+    #expect(fixture.starts == 0)
+    fixture.permissions.allApplicationsTrusted = true
+    controller.refresh()
+    #expect(fixture.starts == 1)
     #expect(controller.status == .granted)
+  }
+
+  @Test func failedWatchIsReportedAndRetried() {
+    let fixture = PermissionFixture()
+    fixture.canStart = false
+    let controller = fixture.makeController()
+    defer { controller.stop() }
+    controller.start()
+    #expect(controller.status == .monitoringFailed)
+    controller.showPermissionGuide(force: true)
+    #expect(fixture.statuses.last == .monitoringFailed)
+    fixture.canStart = true
+    controller.refresh()
+    #expect(controller.status == .granted)
+  }
+
+  @Test func permissionsChangeInvalidatesKeyboardEvidenceAndRecreatesTap() {
+    let fixture = PermissionFixture()
+    fixture.permissions.listenEventAccess = false
+    let controller = fixture.makeController()
+    defer { controller.stop() }
+    controller.start()
+    #expect(controller.status == .waitingForInput)
+    fixture.onKeyboardEvent?()
+    #expect(controller.status == .granted)
+    fixture.permissions.postEventAccess = false
+    controller.refresh()
+    fixture.onKeyboardEvent?()
+    #expect(!fixture.isWatching)
+    #expect(controller.status == .pending)
+    fixture.permissions.postEventAccess = true
+    controller.refresh()
+    #expect(controller.status == .waitingForInput)
+    #expect(fixture.starts == 2)
+    fixture.permissions.listenEventAccess = true
+    controller.refresh()
+    #expect(fixture.starts == 3)
+    #expect(controller.status == .granted)
+  }
+
+  @Test func disabledTapLosesEvidenceAndIsRetried() {
+    let fixture = PermissionFixture()
+    fixture.permissions.listenEventAccess = false
+    let controller = fixture.makeController()
+    controller.start()
+    fixture.onKeyboardEvent?()
+    fixture.isWatching = false
+    controller.refresh()
+    #expect(fixture.starts == 2)
+    #expect(controller.status == .waitingForInput)
+    controller.stop()
+    #expect(!fixture.isWatching)
+    #expect(fixture.onKeyboardEvent == nil)
   }
 
   @Test func guideIsShownOnlyOnceUnlessForced() {
-    let presenter = RecordingPermissionPresenter()
-
-    let controller = PermissionsController(
-      environment: makeEnvironment(axTrusted: false),
-      presenter: presenter,
-      startWatching: { false }
-    )
-
-    controller.start()
+    let fixture = PermissionFixture()
+    fixture.permissions.axTrusted = false
+    let controller = fixture.makeController()
     defer { controller.stop() }
-
+    controller.start()
     controller.showPermissionGuide()
-    #expect(presenter.statuses == [.notGranted])
-
+    #expect(fixture.statuses == [.notGranted])
     controller.showPermissionGuide(force: true)
-    #expect(presenter.statuses == [.notGranted, .notGranted])
+    #expect(fixture.statuses == [.notGranted, .notGranted])
   }
 }

@@ -8,337 +8,267 @@
 //  Copyright (c) 2026 Wis
 //
 
-@preconcurrency import ApplicationServices
 @preconcurrency import Cocoa
 @preconcurrency import CoreGraphics
 
 @MainActor var activeAppsList: [AppData] = []
 @MainActor var exclusionAppsList: [AppData] = []
-
 @MainActor var exclusionAppsDict: [String: String] = [:]
 
+// 押している間に設定や修飾キーが変わっても、解放するキーは変えない。
+private enum KeyAction {
+  case passThrough
+  case suppress
+  case remap(CGKeyCode, removing: CGEventFlags, adding: CGEventFlags)
+
+  func output(flags: CGEventFlags) -> KeyboardShortcut? {
+    guard case .remap(let code, let removing, let adding) = self else { return nil }
+    return KeyboardShortcut(keyCode: code, flags: flags.subtracting(removing).union(adding))
+  }
+}
+
 @MainActor
-class KeyEvent: NSObject {
-  var keyCode: CGKeyCode?
-  var isExclusionApp = false
-  let bundleId = Bundle.main.infoDictionary?["CFBundleIdentifier"] as! String
+final class KeyEvent: NSObject {
+  private var activeBundleID: String?
+  private var isExclusionApp: Bool {
+    guard let activeBundleID else { return false }
+    return exclusionAppsDict[activeBundleID] != nil
+  }
+
+  private let mappings: (CGKeyCode) -> [KeyMapping]
+  private var pressedKeys: [CGKeyCode: KeyAction] = [:]
+  private var pressedModifiers: Set<CGKeyCode> = []
+  private var modifierTap: (code: CGKeyCode, action: KeyAction)?
   private var eventTap: CFMachPort?
   private var runLoopSource: CFRunLoopSource?
   private var globalMouseMonitor: Any?
   private var localMouseMonitor: Any?
-  var onEventReceived: (() -> Void)?
+  var onKeyboardEvent: (() -> Void)?
 
-  override init() {
+  init(mappings: @escaping (CGKeyCode) -> [KeyMapping] = { shortcutList[$0] ?? [] }) {
+    self.mappings = mappings
     super.init()
   }
 
   func start() {
     NSWorkspace.shared.notificationCenter.addObserver(
       self,
-      selector: #selector(KeyEvent.setActiveApp(_:)),
+      selector: #selector(setActiveApp(_:)),
       name: NSWorkspace.didActivateApplicationNotification,
       object: nil)
+    let app = NSWorkspace.shared.frontmostApplication
+    updateActiveApp(id: app?.bundleIdentifier, name: app?.localizedName)
   }
 
-  @objc func setActiveApp(_ notification: NSNotification) {
-    guard
-      let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey]
-        as? NSRunningApplication
-    else {
-      return
-    }
-
-    if let name = app.localizedName, let id = app.bundleIdentifier {
-      isExclusionApp = exclusionAppsDict[id] != nil
-
-      if id != bundleId && !isExclusionApp {
-        activeAppsList = activeAppsList.filter { $0.id != id }
-        activeAppsList.insert(AppData(name: name, id: id), at: 0)
-
-        if activeAppsList.count > 10 {
-          activeAppsList.removeLast()
-        }
-      }
-    }
+  @objc private func setActiveApp(_ notification: Notification) {
+    let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+    updateActiveApp(id: app?.bundleIdentifier, name: app?.localizedName)
   }
 
-  @discardableResult
+  func updateActiveApp(id: String?, name: String?) {
+    if activeBundleID != id { modifierTap = nil }
+    activeBundleID = id
+
+    guard let id, let name, id != Bundle.main.bundleIdentifier, !isExclusionApp else { return }
+    activeAppsList.removeAll { $0.id == id }
+    activeAppsList.insert(AppData(name: name, id: id), at: 0)
+    if activeAppsList.count > 10 { activeAppsList.removeLast() }
+  }
+
+  var isWatching: Bool {
+    guard let eventTap else { return false }
+    return CFMachPortIsValid(eventTap) && CGEvent.tapIsEnabled(tap: eventTap)
+  }
+
   func startWatching() -> Bool {
-    guard eventTap == nil else { return true }
+    if isWatching { return true }
+    stopWatching()
 
-    // マウスのドラッグバグ回避のため、NSEventとCGEventを併用
-    // CGEventのみでやる方法を捜索中
-    let nsEventMaskList: NSEvent.EventTypeMask = [
-      .leftMouseDown,
-      .leftMouseUp,
-      .rightMouseDown,
-      .rightMouseUp,
-      .otherMouseDown,
-      .otherMouseUp,
-      .scrollWheel,
+    let mask = [
+      CGEventType.keyDown.rawValue, CGEventType.keyUp.rawValue,
+      CGEventType.flagsChanged.rawValue, UInt32(NX_SYSDEFINED),
     ]
-
-    globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: nsEventMaskList) { _ in
-      self.keyCode = nil
-    }
-
-    localMouseMonitor = NSEvent.addLocalMonitorForEvents(matching: nsEventMaskList) {
-      (event: NSEvent) -> NSEvent? in
-      self.keyCode = nil
-      return event
-    }
-
-    let eventMaskList = [
-      CGEventType.keyDown.rawValue,
-      CGEventType.keyUp.rawValue,
-      CGEventType.flagsChanged.rawValue,
-      //            CGEventType.leftMouseDown.rawValue,
-      //            CGEventType.leftMouseUp.rawValue,
-      //            CGEventType.rightMouseDown.rawValue,
-      //            CGEventType.rightMouseUp.rawValue,
-      //            CGEventType.otherMouseDown.rawValue,
-      //            CGEventType.otherMouseUp.rawValue,
-      //            CGEventType.scrollWheel.rawValue,
-      UInt32(NX_SYSDEFINED),  // Media key Event
-    ]
-    var eventMask: UInt32 = 0
-
-    for mask in eventMaskList {
-      eventMask |= (1 << mask)
-    }
-
-    let observer = UnsafeMutableRawPointer(Unmanaged.passUnretained(self).toOpaque())
+    .reduce(CGEventMask(0)) { $0 | (1 << $1) }
 
     guard
-      let eventTap = CGEvent.tapCreate(
+      let tap = CGEvent.tapCreate(
         tap: .cgSessionEventTap,
         place: .headInsertEventTap,
         options: .defaultTap,
-        eventsOfInterest: CGEventMask(eventMask),
-        callback: {
-          (
-            proxy: CGEventTapProxy, type: CGEventType, event: CGEvent,
-            refcon: UnsafeMutableRawPointer?
-          ) -> Unmanaged<CGEvent>? in
-          if let observer = refcon {
-            let mySelf = Unmanaged<KeyEvent>.fromOpaque(observer).takeUnretainedValue()
-            return MainActor.assumeIsolated {
-              mySelf.eventCallback(proxy: proxy, type: type, event: event)
-            }
+        eventsOfInterest: mask,
+        callback: { proxy, type, event, refcon in
+          guard let refcon else { return Unmanaged.passUnretained(event) }
+          let handler = Unmanaged<KeyEvent>.fromOpaque(refcon).takeUnretainedValue()
+          return MainActor.assumeIsolated {
+            let pass = handler.handle(type: type, event: event) { $0.tapPostEvent(proxy) }
+            return pass ? Unmanaged.passUnretained(event) : nil
           }
-          return Unmanaged.passUnretained(event)
         },
-        userInfo: observer
+        userInfo: Unmanaged.passUnretained(self).toOpaque()
       )
-    else {
-      print("failed to create event tap")
-      if let globalMouseMonitor {
-        NSEvent.removeMonitor(globalMouseMonitor)
-        self.globalMouseMonitor = nil
-      }
-      if let localMouseMonitor {
-        NSEvent.removeMonitor(localMouseMonitor)
-        self.localMouseMonitor = nil
+    else { return false }
+
+    guard let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0) else {
+      CFMachPortInvalidate(tap)
+      return false
+    }
+    eventTap = tap
+    runLoopSource = source
+    CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+    CGEvent.tapEnable(tap: tap, enable: true)
+    guard isWatching else {
+      stopWatching()
+      return false
+    }
+
+    // ドラッグを妨げないよう、マウス操作の検出にはNSEventを使う。
+    let mouseMask: NSEvent.EventTypeMask = [
+      .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp,
+      .otherMouseDown, .otherMouseUp, .scrollWheel,
+    ]
+    globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: mouseMask) { [weak self] _ in
+      self?.modifierTap = nil
+    }
+    localMouseMonitor = NSEvent.addLocalMonitorForEvents(matching: mouseMask) { [weak self] event in
+      self?.modifierTap = nil
+      return event
+    }
+    return true
+  }
+
+  func stopWatching() {
+    if let globalMouseMonitor { NSEvent.removeMonitor(globalMouseMonitor) }
+    if let localMouseMonitor { NSEvent.removeMonitor(localMouseMonitor) }
+    globalMouseMonitor = nil
+    localMouseMonitor = nil
+    if let runLoopSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, .commonModes) }
+    if let eventTap { CFMachPortInvalidate(eventTap) }
+    runLoopSource = nil
+    eventTap = nil
+    resetPressedKeys()
+  }
+
+  private func resetPressedKeys() {
+    pressedKeys.removeAll()
+    pressedModifiers.removeAll()
+    modifierTap = nil
+  }
+
+  // true は元のイベントを後続に渡す。追加のイベントは同じタップの直後に送る。
+  func handle(type: CGEventType, event: CGEvent, post: (CGEvent) -> Void) -> Bool {
+    if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+      resetPressedKeys()
+      if let eventTap { CGEvent.tapEnable(tap: eventTap, enable: true) }
+      return true
+    }
+
+    if let media = MediaKeyEvent(event) {
+      guard let code = CGKeyCode(exactly: 1000 + media.keyCode) else { return true }
+      let action = keyAction(
+        code: code, flags: media.flags, down: media.keyDown,
+        repeating: media.isRepeat, media: true)
+      if case .passThrough = action { return true }
+      if let output = action.output(flags: media.flags),
+        let generated = output.event(keyDown: media.keyDown)
+      {
+        post(generated)
       }
       return false
     }
 
-    self.eventTap = eventTap
-    runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, eventTap, 0)
+    guard type == .keyDown || type == .keyUp || type == .flagsChanged,
+      let code = CGKeyCode(exactly: event.getIntegerValueField(.keyboardEventKeycode))
+    else {
+      modifierTap = nil
+      return true
+    }
+    if type == .flagsChanged {
+      handleModifier(code: code, flags: event.flags, post: post)
+      return true
+    }
 
-    CFRunLoopAddSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
-    CGEvent.tapEnable(tap: eventTap, enable: true)
+    onKeyboardEvent?()
+    let action = keyAction(
+      code: code, flags: event.flags, down: type == .keyDown,
+      repeating: event.getIntegerValueField(.keyboardEventAutorepeat) != 0, media: false)
+    if case .passThrough = action { return true }
+    guard let output = action.output(flags: event.flags) else { return false }
+    event.setIntegerValueField(.keyboardEventKeycode, value: Int64(output.keyCode))
+    event.flags = output.flags
     return true
   }
 
-  func eventCallback(proxy: CGEventTapProxy, type: CGEventType, event: CGEvent) -> Unmanaged<
-    CGEvent
-  >? {
-    if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-      if let eventTap {
-        CGEvent.tapEnable(tap: eventTap, enable: true)
-      }
-      return Unmanaged.passUnretained(event)
+  private func keyAction(
+    code: CGKeyCode, flags: CGEventFlags, down: Bool, repeating: Bool, media: Bool
+  ) -> KeyAction {
+    modifierTap = nil
+    if !down {
+      return pressedKeys.removeValue(forKey: code) ?? .passThrough
+    }
+    if repeating { return pressedKeys[code] ?? .passThrough }
+    guard !isExclusionApp else {
+      pressedKeys[code] = nil
+      return .passThrough
     }
 
-    onEventReceived?()
-
-    if isExclusionApp {
-      return Unmanaged.passUnretained(event)
+    let shortcut = KeyboardShortcut(keyCode: code, flags: flags)
+    let action: KeyAction
+    if let field = activeKeyTextField {
+      if !media || field.isAllowModifierOnly { field.capture(shortcut) }
+      action = .suppress
+    } else {
+      action = lookup(shortcut)
     }
-
-    if let mediaKeyEvent = MediaKeyEvent(event) {
-      return mediaKeyEvent.keyDown ? mediaKeyDown(mediaKeyEvent) : mediaKeyUp(mediaKeyEvent)
-    }
-
-    switch type {
-    case CGEventType.flagsChanged:
-      let keyCode = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode))
-
-      if modifierMasks[keyCode] == nil {
-        return Unmanaged.passUnretained(event)
-      }
-      return event.flags.rawValue & modifierMasks[keyCode]!.rawValue != 0
-        ? modifierKeyDown(event) : modifierKeyUp(event)
-
-    case CGEventType.keyDown:
-      return keyDown(event)
-
-    case CGEventType.keyUp:
-      return keyUp(event)
-
-    default:
-      self.keyCode = nil
-
-      return Unmanaged.passUnretained(event)
-    }
+    pressedKeys[code] = action
+    return action
   }
 
-  func keyDown(_ event: CGEvent) -> Unmanaged<CGEvent>? {
-    #if DEBUG
-      // print("keyCode: \(KeyboardShortcut(event).keyCode)")
-      print(KeyboardShortcut(event).toString())
-    #endif
+  private func handleModifier(code: CGKeyCode, flags: CGEventFlags, post: (CGEvent) -> Void) {
+    let prior = modifierTap
+    modifierTap = nil
+    guard let mask = modifierMasks[code] else { return }
 
-    self.keyCode = nil
-
-    if let keyTextField = activeKeyTextField {
-      keyTextField.shortcut = KeyboardShortcut(event)
-      keyTextField.stringValue = keyTextField.shortcut!.toString()
-
-      return nil
+    // 左右で同じフラグを共有するため、片方だけを離した場合も記録から判定する。
+    let wasPressed = pressedModifiers.remove(code) != nil
+    if !flags.contains(mask) || wasPressed {
+      guard let prior, prior.code == code, !isExclusionApp, activeKeyTextField == nil,
+        let output = prior.action.output(flags: flags),
+        let down = output.event(keyDown: true), let up = output.event(keyDown: false)
+      else { return }
+      post(down)
+      post(up)
+      return
     }
 
-    let conversion = convertEvent(event)
-    if conversion.matched {
-      return conversion.event.map { Unmanaged.passUnretained($0) }
-    }
+    let sameModifierHeld = pressedModifiers.contains { modifierMasks[$0] == mask }
+    pressedModifiers.insert(code)
+    guard !isExclusionApp else { return }
 
-    return Unmanaged.passUnretained(event)
+    let shortcut = KeyboardShortcut(keyCode: code, flags: flags)
+    if let field = activeKeyTextField {
+      if field.isAllowModifierOnly { field.capture(shortcut) }
+      return
+    }
+    guard pressedKeys.isEmpty, !sameModifierHeld else { return }
+    modifierTap = (code, lookup(shortcut, modifier: mask))
   }
 
-  func keyUp(_ event: CGEvent) -> Unmanaged<CGEvent>? {
-    self.keyCode = nil
-
-    let conversion = convertEvent(event)
-    if conversion.matched {
-      return conversion.event.map { Unmanaged.passUnretained($0) }
-    }
-
-    return Unmanaged.passUnretained(event)
-  }
-
-  func modifierKeyDown(_ event: CGEvent) -> Unmanaged<CGEvent>? {
-    #if DEBUG
-      print(KeyboardShortcut(event).toString())
-    #endif
-
-    self.keyCode = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode))
-
-    if let keyTextField = activeKeyTextField, keyTextField.isAllowModifierOnly {
-      let shortcut = KeyboardShortcut(event)
-
-      keyTextField.shortcut = shortcut
-      keyTextField.stringValue = shortcut.toString()
-    }
-
-    return Unmanaged.passUnretained(event)
-  }
-
-  func modifierKeyUp(_ event: CGEvent) -> Unmanaged<CGEvent>? {
-    if activeKeyTextField != nil {
-      self.keyCode = nil
-    } else if self.keyCode == CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode)) {
-      if let convertedEvent = convertEvent(event).event {
-        KeyboardShortcut(convertedEvent).postEvent()
+  private func lookup(_ shortcut: KeyboardShortcut, modifier: CGEventFlags = []) -> KeyAction {
+    for mapping in mappings(shortcut.keyCode) where shortcut.isCover(mapping.input) {
+      if !modifier.isEmpty {
+        // 単押しと明示的な複合修飾キーを区別する。Caps Lockのロック状態は許容する。
+        let held: CGEventFlags = [
+          .maskCommand, .maskShift, .maskControl, .maskAlternate, .maskSecondaryFn,
+        ]
+        let extra = shortcut.flags.intersection(held).subtracting(modifier).subtracting(
+          mapping.input.flags)
+        if !extra.isEmpty { continue }
       }
+      if mapping.output.keyCode == 999 { return .suppress }
+      return .remap(
+        mapping.output.keyCode, removing: mapping.input.flags, adding: mapping.output.flags)
     }
-
-    self.keyCode = nil
-
-    return Unmanaged.passUnretained(event)
-  }
-
-  func mediaKeyDown(_ mediaKeyEvent: MediaKeyEvent) -> Unmanaged<CGEvent>? {
-    #if DEBUG
-      print(
-        KeyboardShortcut(
-          keyCode: CGKeyCode(1000 + mediaKeyEvent.keyCode), flags: mediaKeyEvent.flags
-        ).toString())
-    #endif
-
-    self.keyCode = nil
-
-    if let keyTextField = activeKeyTextField {
-      if keyTextField.isAllowModifierOnly {
-        keyTextField.shortcut = KeyboardShortcut(
-          keyCode: CGKeyCode(1000 + mediaKeyEvent.keyCode),
-          flags: mediaKeyEvent.flags)
-        keyTextField.stringValue = keyTextField.shortcut!.toString()
-      }
-
-      return nil
-    }
-
-    let mediaKeyCode = CGKeyCode(1000 + mediaKeyEvent.keyCode)
-    let conversion = convertEvent(
-      mediaKeyEvent.event, keyCode: mediaKeyCode, mediaKeyEvent: mediaKeyEvent)
-    if conversion.matched {
-      if let event = conversion.event {
-        print(KeyboardShortcut(event).toString())
-
-        print(event.type == CGEventType.keyDown)
-        event.post(tap: CGEventTapLocation.cghidEventTap)
-      }
-      return nil
-    }
-
-    return Unmanaged.passUnretained(mediaKeyEvent.event)
-  }
-
-  func mediaKeyUp(_ mediaKeyEvent: MediaKeyEvent) -> Unmanaged<CGEvent>? {
-    return Unmanaged.passUnretained(mediaKeyEvent.event)
-  }
-
-  func convertEvent(
-    _ event: CGEvent,
-    keyCode: CGKeyCode? = nil,
-    mediaKeyEvent: MediaKeyEvent? = nil
-  ) -> (matched: Bool, event: CGEvent?) {
-    var event = event
-
-    if event.type.rawValue == UInt32(NX_SYSDEFINED) {
-      guard let mediaKeyEvent = mediaKeyEvent ?? MediaKeyEvent(event) else {
-        return (false, nil)
-      }
-      let flags = mediaKeyEvent.flags
-      event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true)!
-      event.flags = flags
-    }
-
-    let shortcht = KeyboardShortcut(event)
-
-    func convertedEvent(_ mappings: KeyMapping) -> CGEvent? {
-      if mappings.output.keyCode == 999 {
-        // 999 is Disable
-        return nil
-      }
-
-      event.setIntegerValueField(.keyboardEventKeycode, value: Int64(mappings.output.keyCode))
-      event.flags = CGEventFlags(
-        rawValue: (event.flags.rawValue & ~mappings.input.flags.rawValue)
-          | mappings.output.flags.rawValue
-      )
-
-      return event
-    }
-
-    if let mappingList = shortcutList[keyCode ?? shortcht.keyCode] {
-      for mappings in mappingList where shortcht.isCover(mappings.input) {
-        return (true, convertedEvent(mappings))
-      }
-    }
-    return (false, nil)
+    return .passThrough
   }
 }
 

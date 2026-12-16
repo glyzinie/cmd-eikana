@@ -48,6 +48,14 @@ class KeyMapping: NSObject {
     }
   }
 
+  convenience init?(legacyDictionary: [AnyHashable: Any]) {
+    guard let rawCode = legacyDictionary["input"] as? Int, let code = CGKeyCode(exactly: rawCode),
+      let dictionary = legacyDictionary["output"] as? [AnyHashable: Any],
+      let output = KeyboardShortcut(dictionary: dictionary)
+    else { return nil }
+    self.init(input: KeyboardShortcut(keyCode: code), output: output)
+  }
+
   func toDictionary() -> [AnyHashable: Any] {
     return [
       "input": input.toDictionary(),

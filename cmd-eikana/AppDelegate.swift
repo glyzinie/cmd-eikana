@@ -12,44 +12,31 @@ import Cocoa
 
 @MainActor var statusItem = NSStatusBar.system.statusItem(
   withLength: CGFloat(NSStatusItem.variableLength))
-@MainActor var loginItem = NSMenuItem()
 
 @main
 @MainActor
 @objc(AppDelegate)
 class AppDelegate: NSObject, NSApplicationDelegate {
 
-  var windowController: NSWindowController?
-  var preferenceWindowController: PreferenceWindowController!
+  var preferenceWindowController: PreferenceWindowController?
   let keyEvent = KeyEvent()
   var permissionsController: PermissionsController?
 
   func applicationDidFinishLaunching(_ aNotification: Notification) {
-    // Insert code here to initialize your application
+    // テストホストでは実際のログイン項目、ユーザー設定や権限に触れない。
+    let environment = ProcessInfo.processInfo.environment
+    guard environment["CMD_EIKANA_TESTING"] != "1",
+      environment["XCTestConfigurationFilePath"] == nil
+    else { return }
 
     ////////////////////////////
     // 保存データの読み込み
     ////////////////////////////
 
     let userDefaults = UserDefaults.standard
-
-    // 「ログイン後にこのアプリを起動」
-    if userDefaults.object(forKey: "lunchAtStartup") == nil {
-      setLaunchAtStartup(true)
-      userDefaults.set(1, forKey: "lunchAtStartup")
-    }
-
-    // バージョンアップ時に自動起動設定を再登録（バンドルID変更対応）
-    let lastVersion = userDefaults.string(forKey: "lastLaunchVersion")
-    let currentVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
-    if shouldReregisterLaunchAtStartup(
-      lastVersion: lastVersion,
-      currentVersion: currentVersion,
-      launchAtStartupEnabled: userDefaults.integer(forKey: "lunchAtStartup") == 1
-    ) {
-      setLaunchAtStartup(true)
-    }
-    userDefaults.set(currentVersion, forKey: "lastLaunchVersion")
+    userDefaults.register(defaults: ["showIcon": true])
+    LoginItem.shared.configureAtLaunch(
+      currentVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String)
 
     // 除外アプリ設定
     if let exclusionAppsListData = userDefaults.object(forKey: "exclusionApps")
@@ -67,30 +54,18 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     // ショートカット設定
-    if let keyMappingListData = userDefaults.object(forKey: "mappings") as? [[AnyHashable: Any]] {
-      for val in keyMappingListData {
-        if let mapping = KeyMapping(dictionary: val) {
-          keyMappingList.append(mapping)
-        }
+    if let keyMappingListData = userDefaults.array(forKey: "mappings") {
+      keyMappingList = keyMappingListData.compactMap { value in
+        guard let dictionary = value as? [AnyHashable: Any] else { return nil }
+        return KeyMapping(dictionary: dictionary)
       }
-
-      keyMappingListToShortcutList()
     } else {
-      if let oneShotModifiersData = userDefaults.object(forKey: "oneShotModifiers") as? [AnyObject]
-      {
+      if let oneShotModifiersData = userDefaults.array(forKey: "oneShotModifiers") {
         // v2.0.xからの引き継ぎ
-        for val in oneShotModifiersData {
-          if let inputKeyCodeInt = val["input"] as? Int,
-            let outputDic = val["output"] as? [AnyHashable: Any],
-            let output = KeyboardShortcut(dictionary: outputDic)
-          {
-            keyMappingList.append(
-              KeyMapping(
-                input: KeyboardShortcut(keyCode: CGKeyCode(inputKeyCodeInt)),
-                output: output))
-          }
+        keyMappingList = oneShotModifiersData.compactMap { value in
+          guard let dictionary = value as? [AnyHashable: Any] else { return nil }
+          return KeyMapping(legacyDictionary: dictionary)
         }
-
         userDefaults.removeObject(forKey: "oneShotModifiers")
       } else {
         // 初期設定（左右のコマンドキー単体で英数/かな）
@@ -101,8 +76,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
       }
 
       saveKeyMappings()
-      keyMappingListToShortcutList()
     }
+    keyMappingListToShortcutList()
 
     ////////////////////////////
     // UIの初期化
@@ -113,11 +88,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     let menu = NSMenu()
     statusItem.button?.title = "⌘"
     statusItem.menu = menu
+    statusItem.isVisible = userDefaults.bool(forKey: "showIcon")
 
     let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown"
 
     menu.addItem(
-      withTitle: "About cmd-eikana \(version)", action: #selector(AppDelegate.open(_:)), keyEquivalent: ""
+      withTitle: "About cmd-eikana \(version)", action: #selector(AppDelegate.open(_:)),
+      keyEquivalent: ""
     )
     menu.addItem(
       withTitle: "Preferences...", action: #selector(AppDelegate.openPreferencesSerector(_:)),
@@ -135,12 +112,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     let permissionsController = PermissionsController(
       environment: .live(),
       presenter: PermissionAlertPresenter(),
-      startWatching: { [weak self] in self?.keyEvent.startWatching() ?? false }
+      watcher: keyEvent
     )
     self.permissionsController = permissionsController
-    keyEvent.onEventReceived = { [weak permissionsController] in
-      permissionsController?.recordEventReceived()
-    }
     permissionsController.start()
   }
 
@@ -153,7 +127,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
   }
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
   {
-    preferenceWindowController.showAndActivate(self)
+    preferenceWindowController?.showAndActivate(self)
     return false
   }
 
@@ -173,7 +147,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
   }
   @IBAction func openPreferencesSerector(_ sender: NSButton) {
-    preferenceWindowController.showAndActivate(self)
+    preferenceWindowController?.showAndActivate(self)
   }
   @IBAction func showPermissions(_ sender: Any?) {
     permissionsController?.showPermissionGuide(force: true)
