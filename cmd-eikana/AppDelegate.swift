@@ -50,16 +50,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
     userDefaults.set(currentVersion, forKey: "lastLaunchVersion")
 
-    // 「起動時にアップデートを確認」
-    let checkUpdateState = userDefaults.object(forKey: "checkUpdateAtlaunch")
-
-    if checkUpdateState == nil {
-      userDefaults.set(1, forKey: "checkUpdateAtlaunch")
-      checkUpdate()
-    } else if (checkUpdateState as? Int) == 1 {
-      checkUpdate()
-    }
-
     // 除外アプリ設定
     if let exclusionAppsListData = userDefaults.object(forKey: "exclusionApps")
       as? [[AnyHashable: Any]]

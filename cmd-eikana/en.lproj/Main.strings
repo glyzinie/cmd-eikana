@@ -1,9 +1,6 @@
 /* Class = "NSViewController"; title = "Key Remap"; ObjectID = "14e-rg-kjk"; */
 "14e-rg-kjk.title" = "Key Remap";
 
-/* Class = "NSButtonCell"; title = "check update"; ObjectID = "4Dh-kS-y64"; */
-"4Dh-kS-y64.title" = "Check Update";
-
 /* Class = "NSTableColumn"; headerCell.title = "input"; ObjectID = "4Lt-aZ-uP6"; */
 "4Lt-aZ-uP6.headerCell.title" = "Input";
 
@@ -15,9 +12,6 @@
 
 /* Class = "NSMenuItem"; title = "move one up"; ObjectID = "5K6-xN-Jic"; */
 "5K6-xN-Jic.title" = "Move Up";
-
-/* Class = "NSButtonCell"; title = "check for update when start"; ObjectID = "6Pk-W2-evg"; */
-"6Pk-W2-evg.title" = "Check for updates on launch";
 
 /* Class = "NSTableColumn"; headerCell.title = "Recently active Apps"; ObjectID = "9mf-tw-vRT"; */
 "9mf-tw-vRT.headerCell.title" = "Recently Active Apps";

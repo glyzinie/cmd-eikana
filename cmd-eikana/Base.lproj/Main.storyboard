@@ -1046,36 +1046,12 @@
                                     <action selector="clickLunchAtStartup:" target="uYA-LV-zsC" id="L1b-hb-woE"/>
                                 </connections>
                             </button>
-                            <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="SNT-SJ-fye">
-                                <rect key="frame" x="18" y="194" width="215" height="18"/>
-                                <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                <buttonCell key="cell" type="check" title="check for update when start" bezelStyle="regularSquare" imagePosition="left" state="on" inset="2" id="6Pk-W2-evg">
-                                    <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
-                                    <font key="font" metaFont="system"/>
-                                </buttonCell>
-                                <connections>
-                                    <action selector="clickCheckUpdateAtlaunch:" target="uYA-LV-zsC" id="tte-AD-LOu"/>
-                                </connections>
-                            </button>
-                            <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="jqL-vq-Vub">
-                                <rect key="frame" x="315" y="185" width="121" height="32"/>
-                                <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                <buttonCell key="cell" type="push" title="check update" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="4Dh-kS-y64">
-                                    <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
-                                    <font key="font" metaFont="system"/>
-                                </buttonCell>
-                                <connections>
-                                    <action selector="checkUpdateButton:" target="uYA-LV-zsC" id="cSn-MG-HZ8"/>
-                                </connections>
-                            </button>
                         </subviews>
                     </view>
                     <connections>
-                        <outlet property="checkUpdateAtlaunch" destination="SNT-SJ-fye" id="JuT-QU-HOs"/>
                         <outlet property="lunchAtStartup" destination="a6E-DH-qqL" id="w9n-De-W85"/>
                         <outlet property="showIcon" destination="UcU-gG-BmS" id="GbK-wC-gej"/>
                         <outlet property="tableView" destination="pHp-lE-BfK" id="AvL-ae-1yN"/>
-                        <outlet property="updateButton" destination="jqL-vq-Vub" id="Lnc-fu-DVo"/>
                     </connections>
                 </viewController>
                 <customObject id="PRd-gs-VTn" userLabel="First Responder" customClass="NSResponder" sceneMemberID="firstResponder"/>

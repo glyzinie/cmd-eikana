@@ -16,8 +16,6 @@ class ViewController: NSViewController, NSTableViewDataSource, NSTableViewDelega
 
   @IBOutlet weak var showIcon: NSButton!
   @IBOutlet weak var lunchAtStartup: NSButton!
-  @IBOutlet weak var checkUpdateAtlaunch: NSButton!
-  @IBOutlet weak var updateButton: NSButton!
 
   override func viewDidLoad() {
     super.viewDidLoad()
@@ -28,10 +26,6 @@ class ViewController: NSViewController, NSTableViewDataSource, NSTableViewDelega
 
     lunchAtStartup.state = NSControl.StateValue(
       rawValue: userDefaults.integer(forKey: "lunchAtStartup"))
-
-    // GitHub Releases API対応済み
-    checkUpdateAtlaunch.state = NSControl.StateValue(
-      rawValue: userDefaults.integer(forKey: "checkUpdateAtlaunch") == 0 ? 0 : 1)
   }
 
   override var representedObject: Any? {
@@ -48,37 +42,7 @@ class ViewController: NSViewController, NSTableViewDataSource, NSTableViewDelega
     setLaunchAtStartup(lunchAtStartup.state == NSControl.StateValue.on)
     userDefaults.set(lunchAtStartup.state, forKey: "lunchAtStartup")
   }
-  @IBAction func clickCheckUpdateAtlaunch(_ sender: AnyObject) {
-    userDefaults.set(checkUpdateAtlaunch.state, forKey: "checkUpdateAtlaunch")
-  }
   @IBAction func test(_ sender: Any) {
 
-  }
-
-  @IBAction func checkUpdateButton(_ sender: AnyObject) {
-    updateButton.isEnabled = false
-    checkUpdate({ (isNewVer: Bool?) in
-      self.updateButton.isEnabled = true
-      if isNewVer == nil {
-        let alert = NSAlert()
-
-        alert.messageText = NSLocalizedString(
-          "update.check.failed.message", comment: "Update check failure alert title")
-        alert.informativeText = NSLocalizedString(
-          "update.check.failed.informative", comment: "Update check failure alert body")
-
-        alert.runModal()
-      } else if isNewVer == false {
-        let alert = NSAlert()
-
-        alert.messageText = NSLocalizedString(
-          "update.check.latest.message", comment: "Already latest version alert title")
-        let version =
-          Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown"
-        alert.informativeText = "ver.\(version)"
-
-        alert.runModal()
-      }
-    })
   }
 }
