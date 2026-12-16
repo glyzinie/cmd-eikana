@@ -19,6 +19,7 @@ protocol PermissionGuidePresenting: AnyObject {
 protocol KeyEventWatching: AnyObject {
   var isWatching: Bool { get }
   var onKeyboardEvent: (() -> Void)? { get set }
+  var onWatchFailure: (() -> Void)? { get set }
   func startWatching() -> Bool
   func stopWatching()
 }
@@ -26,7 +27,7 @@ protocol KeyEventWatching: AnyObject {
 extension KeyEvent: KeyEventWatching {}
 
 @MainActor
-final class PermissionsController: NSObject {
+final class PermissionsController {
   struct Environment {
     var permissions: () -> KeyEventPermissions
     var requestPermissions: () -> Void
@@ -38,27 +39,26 @@ final class PermissionsController: NSObject {
 
   private var timer: Timer?
   private var previousPermissions: KeyEventPermissions?
+  private var systemSettingsActive = false
+  private var retries = 0
   private var guideShown = false
-  private var receivedKeyboardEvent = false
   private(set) var status: KeyEventPermissionStatus = .notGranted
 
   init(environment: Environment, presenter: PermissionGuidePresenting, watcher: KeyEventWatching) {
     self.environment = environment
     self.presenter = presenter
     self.watcher = watcher
-    super.init()
+  }
+
+  isolated deinit {
+    if timer != nil { stop() }
   }
 
   func start() {
-    watcher.onKeyboardEvent = { [weak self] in
-      guard let self, self.status == .waitingForInput else { return }
-      self.receivedKeyboardEvent = true
-      self.status = .granted
-    }
+    watcher.onWatchFailure = { [weak self] in self?.recheck() }
     environment.requestPermissions()
     refresh()
-    if previousPermissions?.splitPermissions == true, status != .granted, status != .waitingForInput
-    {
+    if previousPermissions?.splitPermissions == true, !status.isMonitoring {
       showPermissionGuide()
     }
   }
@@ -67,55 +67,94 @@ final class PermissionsController: NSObject {
     timer?.invalidate()
     timer = nil
     watcher.onKeyboardEvent = nil
+    watcher.onWatchFailure = nil
     watcher.stopWatching()
     previousPermissions = nil
-    receivedKeyboardEvent = false
+    retries = 0
+    systemSettingsActive = false
     status = .notGranted
   }
 
   func showPermissionGuide(force: Bool = false) {
     if !force && guideShown { return }
-    if force { refresh() }
+    if force { recheck() }
     guideShown = true
     presenter.present(status: status)
   }
 
-  @objc private func checkPermission(_ timer: Timer) {
+  func setSystemSettingsActive(_ active: Bool) {
+    guard systemSettingsActive != active else { return }
+    systemSettingsActive = active
+    recheck()
+  }
+
+  /// 権限設定の変更やスリープ解除、監視の中断時は定期チェックを待たない。
+  func recheck() {
+    guard previousPermissions != nil else { return }
+    retries = 0
     refresh()
   }
 
   func refresh() {
     let permissions = environment.permissions()
-    if let previousPermissions, permissions != previousPermissions {
+    let changed = previousPermissions != permissions
+    if changed && previousPermissions != nil {
       // 作成時に許可されなかったイベント種別は、既存のタップには追加されない。
       watcher.stopWatching()
-      receivedKeyboardEvent = false
+    } else if status.isMonitoring && watcher.isWatching {
+      // 同じタップが動いている間は、入力確認の結果や待機中の通知を維持する。
+      scheduleTimer()
+      return
     }
     previousPermissions = permissions
 
-    if let missing = permissions.missingPermission {
-      status = missing
+    let previousStatus = status
+    status = resolveStatus(for: permissions)
+    if changed || status != previousStatus || status.isMonitoring {
+      retries = 0
     } else {
-      let alreadyWatching = watcher.isWatching
-      if !alreadyWatching { receivedKeyboardEvent = false }
-      if !alreadyWatching && !watcher.startWatching() {
-        // フルコントロールだけで監視できなかった場合は、入力監視の設定へ案内する。
-        status = permissions.listenEventAccess ? .monitoringFailed : .inputMonitoring
-      } else if !permissions.listenEventAccess && !receivedKeyboardEvent {
-        // 27.3では入力監視の事前確認がfalseでも、フルコントロールで受信できる場合がある。
-        status = .waitingForInput
-      } else {
-        status = .granted
-      }
+      retries = min(retries + 1, 20)
     }
+    // 受信確認が必要な間だけ通知を受け取り、最初の入力で解除する。
+    if status == .waitingForInput {
+      watcher.onKeyboardEvent = { [weak self] in
+        guard let self, self.status == .waitingForInput else { return }
+        self.status = .granted
+        self.watcher.onKeyboardEvent = nil
+      }
+    } else {
+      watcher.onKeyboardEvent = nil
+    }
+    scheduleTimer()
+  }
 
-    // 常駐中の権限変更も検出する。監視開始の再試行時のみ間隔を短くする。
-    let interval: TimeInterval = watcher.isWatching ? 10 : 1
+  private func resolveStatus(for permissions: KeyEventPermissions) -> KeyEventPermissionStatus {
+    if let missing = permissions.missingPermission { return missing }
+
+    guard watcher.isWatching || watcher.startWatching() else {
+      // フルコントロールだけで監視できなかった場合は、入力監視の設定へ案内する。
+      return permissions.listenEventAccess ? .monitoringFailed : .inputMonitoring
+    }
+    // 27.3では入力監視の事前確認がfalseでも、フルコントロールで受信できる場合がある。
+    return permissions.listenEventAccess ? .granted : .waitingForInput
+  }
+
+  var checkInterval: TimeInterval {
+    if status.isMonitoring { return systemSettingsActive ? 10 : 60 }
+    // 許可操作の直後は毎秒、状態が変わらなければ段階的に間隔を広げる。
+    if retries < 10 { return 1 }
+    if retries < 20 || systemSettingsActive { return 5 }
+    return 30
+  }
+
+  private func scheduleTimer() {
+    let interval = checkInterval
     guard timer?.timeInterval != interval else { return }
     timer?.invalidate()
-    timer = Timer.scheduledTimer(
-      timeInterval: interval, target: self, selector: #selector(checkPermission(_:)),
-      userInfo: nil, repeats: true)
+    // メインスレッドのタイマーが監視処理を保持し続けないようにする。
+    timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
+      MainActor.assumeIsolated { self?.refresh() }
+    }
     timer?.tolerance = interval * 0.2
   }
 }
@@ -142,13 +181,14 @@ extension PermissionsController.Environment {
     return Self(
       permissions: {
         let trusted = AXIsProcessTrusted()
+        let allApps = trusted && (!split || checkTrust(allApplications: true, prompt: false))
+        let canPost = split && allApps && CGPreflightPostEventAccess()
         return KeyEventPermissions(
           splitPermissions: split,
           axTrusted: trusted,
-          allApplicationsTrusted: split
-            ? checkTrust(allApplications: true, prompt: false) : trusted,
-          listenEventAccess: CGPreflightListenEventAccess(),
-          postEventAccess: split && CGPreflightPostEventAccess()
+          allApplicationsTrusted: allApps,
+          listenEventAccess: allApps && (!split || canPost) && CGPreflightListenEventAccess(),
+          postEventAccess: canPost
         )
       },
       requestPermissions: {

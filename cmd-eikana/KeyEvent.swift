@@ -12,7 +12,7 @@
 @preconcurrency import CoreGraphics
 
 @MainActor
-final class KeyEvent: NSObject {
+final class KeyEvent {
   private let mappings: MappingStore
   private let applications: ApplicationList
   private let recorder: ShortcutRecorder
@@ -26,6 +26,7 @@ final class KeyEvent: NSObject {
   private var eventTap: CFMachPort?
   private var runLoopSource: CFRunLoopSource?
   var onKeyboardEvent: (() -> Void)?
+  var onWatchFailure: (() -> Void)?
 
   private static let eventMask: CGEventMask = [
     CGEventType.keyDown.rawValue, CGEventType.keyUp.rawValue,
@@ -53,22 +54,6 @@ final class KeyEvent: NSObject {
     self.applications = applications
     self.recorder = recorder
     self.mouseEventCount = mouseEventCount
-    super.init()
-  }
-
-  func startTrackingApplications() {
-    NSWorkspace.shared.notificationCenter.addObserver(
-      self,
-      selector: #selector(setActiveApp(_:)),
-      name: NSWorkspace.didActivateApplicationNotification,
-      object: nil)
-    let app = NSWorkspace.shared.frontmostApplication
-    updateActiveApp(id: app?.bundleIdentifier, name: app?.localizedName)
-  }
-
-  @objc private func setActiveApp(_ notification: Notification) {
-    let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-    updateActiveApp(id: app?.bundleIdentifier, name: app?.localizedName)
   }
 
   func updateActiveApp(id: String?, name: String?) {
@@ -135,7 +120,16 @@ final class KeyEvent: NSObject {
   func handle(type: CGEventType, event: CGEvent, post: (CGEvent) -> Void) -> Bool {
     if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
       remapper = KeyRemapper()
-      if let eventTap { CGEvent.tapEnable(tap: eventTap, enable: true) }
+      if let eventTap {
+        CGEvent.tapEnable(tap: eventTap, enable: true)
+        if !isWatching {
+          // タップのコールバックを抜けてから権限を確認し、必要ならタップを作り直す。
+          DispatchQueue.main.async { [weak self] in
+            guard let self, self.eventTap != nil, !self.isWatching else { return }
+            self.onWatchFailure?()
+          }
+        }
+      }
       return true
     }
 

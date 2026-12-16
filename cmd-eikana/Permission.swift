@@ -18,6 +18,10 @@ enum KeyEventPermissionStatus: String {
   case waitingForInput
   case monitoringFailed
 
+  var isMonitoring: Bool {
+    self == .granted || self == .waitingForInput
+  }
+
   var settingsPane: String? {
     switch self {
     case .granted, .monitoringFailed: return nil
@@ -50,11 +54,12 @@ struct KeyEventPermissions: Equatable {
 
 @MainActor
 enum PermissionSettingsOpener {
+  private static let paneIdentifiers = [
+    "com.apple.preference.security", "com.apple.settings.PrivacySecurity.extension",
+  ]
+
   static func open(_ pane: String) {
-    let identifiers = [
-      "com.apple.preference.security", "com.apple.settings.PrivacySecurity.extension",
-    ]
-    for identifier in identifiers {
+    for identifier in paneIdentifiers {
       let urlString = "x-apple.systempreferences:\(identifier)?\(pane)"
       if let url = URL(string: urlString), NSWorkspace.shared.open(url) { return }
     }

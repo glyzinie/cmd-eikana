@@ -15,6 +15,7 @@ import Cocoa
 @objc(AppDelegate)
 class AppDelegate: NSObject, NSApplicationDelegate {
   private var preferenceWindowController: PreferenceWindowController?
+  private var keyEvent: KeyEvent?
   private var permissionsController: PermissionsController?
   private var statusItem: NSStatusItem?
 
@@ -41,11 +42,33 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     let keyEvent = KeyEvent(
       mappings: mappings, applications: applications, recorder: preferences.recorder)
-    keyEvent.startTrackingApplications()
+    self.keyEvent = keyEvent
     let permissions = PermissionsController(
       environment: .live(), presenter: PermissionAlertPresenter(), watcher: keyEvent)
     permissionsController = permissions
+    let workspace = NSWorkspace.shared
+    workspace.notificationCenter.addObserver(
+      self, selector: #selector(activeApplicationChanged(_:)),
+      name: NSWorkspace.didActivateApplicationNotification, object: nil)
+    workspace.notificationCenter.addObserver(
+      self, selector: #selector(didWake(_:)), name: NSWorkspace.didWakeNotification, object: nil)
+    updateActiveApplication(workspace.frontmostApplication)
     permissions.start()
+  }
+
+  @objc private func activeApplicationChanged(_ notification: Notification) {
+    let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+    updateActiveApplication(app)
+  }
+
+  private func updateActiveApplication(_ app: NSRunningApplication?) {
+    let id = app?.bundleIdentifier
+    keyEvent?.updateActiveApp(id: id, name: app?.localizedName)
+    permissionsController?.setSystemSettingsActive(id == "com.apple.systempreferences")
+  }
+
+  @objc private func didWake(_ notification: Notification) {
+    permissionsController?.recheck()
   }
 
   private func setMenuVisible(_ visible: Bool) {
@@ -83,6 +106,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   func applicationWillTerminate(_ aNotification: Notification) {
+    NSWorkspace.shared.notificationCenter.removeObserver(self)
     permissionsController?.stop()
   }
 
