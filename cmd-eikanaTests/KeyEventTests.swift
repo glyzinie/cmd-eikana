@@ -179,6 +179,21 @@ struct KeyEventTests {
     #expect(count == 1)
   }
 
+  @Test func unrelatedSystemEventsPassThroughAndCancelACommandTap() throws {
+    let events = EventRecorder([mapping(55, 102)])
+    var keyboardEvents = 0
+    events.handler.onKeyboardEvent = { keyboardEvents += 1 }
+    events.key(55, .flagsChanged, .maskCommand)
+    let event = try #require(
+      NSEvent.otherEvent(
+        with: .systemDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+        context: nil, subtype: 0, data1: 0, data2: 0)?.cgEvent)
+    #expect(events.send(event) === event)
+    events.key(55, .flagsChanged)
+    #expect(events.posted.isEmpty)
+    #expect(keyboardEvents == 0)
+  }
+
   @Test func appChangeRespectsExclusionAndExistingPress() throws {
     let events = EventRecorder([mapping(0, 1)])
     events.applications.remember(id: "test.excluded", name: "Excluded")

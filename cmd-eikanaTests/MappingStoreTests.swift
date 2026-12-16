@@ -19,7 +19,7 @@ struct MappingStoreTests {
 
     store.apply(.remove, at: 1)
     store.apply(.remove, at: 0)
-    #expect(store.bindings.action(for: createShortcut(keyCode: 55)) == .passThrough)
+    #expect(store.bindings.action(for: KeyStroke(keyCode: 55)) == .passThrough)
     #expect(MappingStore(defaults: storage.defaults).count == 0)
   }
 
@@ -53,12 +53,12 @@ struct MappingStoreTests {
     let store = MappingStore(defaults: storage.defaults)
     let input = createShortcut(keyCode: 55)
     store.setShortcut(input, at: 1, for: .input)
-    #expect(store.bindings.action(for: createShortcut(keyCode: 54)) == .passThrough)
-    #expect(store.bindings.action(for: input).output(flags: [])?.keyCode == 102)
+    #expect(store.bindings.action(for: KeyStroke(keyCode: 54)) == .passThrough)
+    #expect(store.bindings.action(for: input.stroke).output(flags: [])?.keyCode == 102)
     store.apply(.top, at: 1)
-    #expect(store.bindings.action(for: input).output(flags: [])?.keyCode == 104)
+    #expect(store.bindings.action(for: input.stroke).output(flags: [])?.keyCode == 104)
     store.setEnabled(false, at: 0)
-    #expect(store.bindings.action(for: input).output(flags: [])?.keyCode == 102)
+    #expect(store.bindings.action(for: input.stroke).output(flags: [])?.keyCode == 102)
     store.setShortcut(createShortcut(keyCode: 9), at: 1, for: .output)
     store.add()
 
@@ -66,7 +66,7 @@ struct MappingStoreTests {
     #expect(restored.count == 3)
     #expect(!restored.isEnabled(at: 0))
     #expect(restored.shortcut(at: 0, for: .output)?.keyCode == 104)
-    #expect(restored.bindings.action(for: input).output(flags: [])?.keyCode == 9)
+    #expect(restored.bindings.action(for: input.stroke).output(flags: [])?.keyCode == 9)
     #expect(restored.isEnabled(at: 2))
   }
 
@@ -86,6 +86,6 @@ struct MappingStoreTests {
     #expect(store.count == 2)
     #expect(store.shortcut(at: 0, for: .input)?.keyCode == 8)
     #expect(
-      store.bindings.action(for: createShortcut(keyCode: 8)).output(flags: [])?.keyCode == 102)
+      store.bindings.action(for: KeyStroke(keyCode: 8)).output(flags: [])?.keyCode == 102)
   }
 }

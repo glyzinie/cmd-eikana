@@ -10,29 +10,77 @@
 
 import Cocoa
 
-class KeyboardShortcut: NSObject {
+/// イベント処理ではキーの値だけを扱い、編集中のショートカットを参照しない。
+struct KeyStroke: Equatable {
+  let keyCode: CGKeyCode
+  let flags: CGEventFlags
+
+  init(keyCode: CGKeyCode, flags: CGEventFlags = []) {
+    self.keyCode = keyCode
+    self.flags = flags
+  }
+
+  // 左右のキーコードは異なるが、イベントの修飾フラグは共通。
+  var modifier: (flag: CGEventFlags, right: Bool)? {
+    switch keyCode {
+    case 54, 55: return (.maskCommand, keyCode == 54)
+    case 56, 60: return (.maskShift, keyCode == 60)
+    case 59, 62: return (.maskControl, keyCode == 62)
+    case 58, 61: return (.maskAlternate, keyCode == 61)
+    case 63: return (.maskSecondaryFn, false)
+    case 57: return (.maskAlphaShift, false)
+    default: return nil
+    }
+  }
+
+  private static let supportedModifiers: CGEventFlags = [
+    .maskCommand, .maskShift, .maskControl, .maskAlternate, .maskSecondaryFn, .maskAlphaShift,
+  ]
+
+  // 押したキー自身のフラグとデバイス固有のビットは表示・照合の対象外。
+  var modifiers: CGEventFlags {
+    let held = flags.intersection(Self.supportedModifiers)
+    guard !held.isEmpty else { return [] }
+    return held.subtracting(modifier?.flag ?? [])
+  }
+
+  func event(keyDown: Bool) -> CGEvent? {
+    let event = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: keyDown)
+    event?.flags = flags
+    return event
+  }
+}
+
+final class KeyboardShortcut: NSObject {
+  // 設定ファイルでは通常のキーコードと同じ欄に無効化とメディアキーも保存する。
+  static let disabledKeyCode: CGKeyCode = 999
+  static let mediaKeyOffset: CGKeyCode = 1000
+
   var keyCode: CGKeyCode
   var flags: CGEventFlags
 
-  init(_ event: CGEvent) {
-    self.keyCode = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode))
-    self.flags = event.flags
+  var stroke: KeyStroke { KeyStroke(keyCode: keyCode, flags: flags) }
+  var modifiers: CGEventFlags { stroke.modifiers }
 
-    super.init()
-  }
-  override init() {
-    self.keyCode = 0
-    self.flags = CGEventFlags(rawValue: 0)
-
-    super.init()
-  }
-
-  init(keyCode: CGKeyCode, flags: CGEventFlags = CGEventFlags()) {
+  init(keyCode: CGKeyCode, flags: CGEventFlags = []) {
     self.keyCode = keyCode
     self.flags = flags
-
     super.init()
   }
+
+  override convenience init() {
+    self.init(keyCode: 0)
+  }
+
+  convenience init(_ stroke: KeyStroke) {
+    self.init(keyCode: stroke.keyCode, flags: stroke.flags)
+  }
+
+  convenience init(_ event: CGEvent) {
+    self.init(
+      keyCode: CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode)), flags: event.flags)
+  }
+
   convenience init?(dictionary: [AnyHashable: Any]) {
     guard let rawCode = dictionary["keyCode"] as? Int, let code = CGKeyCode(exactly: rawCode),
       let rawFlags = dictionary["flags"] as? Int, let flags = UInt64(exactly: rawFlags)
@@ -41,64 +89,24 @@ class KeyboardShortcut: NSObject {
   }
 
   func toDictionary() -> [AnyHashable: Any] {
-    return [
+    [
       "keyCode": Int(keyCode),
       "flags": Int(flags.rawValue),
     ]
   }
 
   func toString() -> String {
-    guard let key = keyCodeDictionary[keyCode] else {
-      return ""
-    }
-
-    var flagString = ""
-
-    if isSecondaryFnDown() {
-      flagString += "(fn)"
-    }
-
-    if isCapslockDown() {
-      flagString += "⇪"
-    }
-
-    if isCommandDown() {
-      flagString += "⌘"
-    }
-
-    if isShiftDown() {
-      flagString += "⇧"
-    }
-
-    if isControlDown() {
-      flagString += "⌃"
-    }
-
-    if isAlternateDown() {
-      flagString += "⌥"
-    }
-
-    return flagString + key
-  }
-
-  // 設定ファイルでは通常のキーコードと同じ欄に無効化とメディアキーも保存する。
-  static let disabledKeyCode: CGKeyCode = 999
-  static let mediaKeyOffset: CGKeyCode = 1000
-  static let modifierMasks: [CGKeyCode: CGEventFlags] = [
-    54: .maskCommand, 55: .maskCommand,
-    56: .maskShift, 60: .maskShift,
-    59: .maskControl, 62: .maskControl,
-    58: .maskAlternate, 61: .maskAlternate,
-    63: .maskSecondaryFn, 57: .maskAlphaShift,
-  ]
-
-  private static let supportedModifiers = modifierMasks.values.reduce(CGEventFlags()) {
-    $0.union($1)
-  }
-
-  // 押したキー自身のフラグとデバイス固有のビットは表示・照合の対象外。
-  var modifiers: CGEventFlags {
-    flags.intersection(Self.supportedModifiers).subtracting(Self.modifierMasks[keyCode] ?? [])
+    guard let key = keyCodeDictionary[keyCode] else { return "" }
+    let held = modifiers
+    guard !held.isEmpty else { return key }
+    var prefix = ""
+    if held.contains(.maskSecondaryFn) { prefix += "(fn)" }
+    if held.contains(.maskAlphaShift) { prefix += "⇪" }
+    if held.contains(.maskCommand) { prefix += "⌘" }
+    if held.contains(.maskShift) { prefix += "⇧" }
+    if held.contains(.maskControl) { prefix += "⌃" }
+    if held.contains(.maskAlternate) { prefix += "⌥" }
+    return prefix + key
   }
 
   func isCommandDown() -> Bool { modifiers.contains(.maskCommand) }
@@ -107,12 +115,6 @@ class KeyboardShortcut: NSObject {
   func isAlternateDown() -> Bool { modifiers.contains(.maskAlternate) }
   func isSecondaryFnDown() -> Bool { modifiers.contains(.maskSecondaryFn) }
   func isCapslockDown() -> Bool { modifiers.contains(.maskAlphaShift) }
-
-  func event(keyDown: Bool) -> CGEvent? {
-    let event = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: keyDown)
-    event?.flags = flags
-    return event
-  }
 
   func isCover(_ shortcut: KeyboardShortcut) -> Bool {
     modifiers.isSuperset(of: shortcut.modifiers)

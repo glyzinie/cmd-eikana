@@ -140,52 +140,68 @@ final class KeyEvent: NSObject {
       return true
     }
 
-    let shortcut: KeyboardShortcut
-    let phase: KeyRemapper.Phase
-    let media = MediaKeyEvent(event)
-    if let media {
-      shortcut = media.shortcut
-      phase = .key(down: media.keyDown, repeating: media.isRepeat)
-    } else {
-      guard type == .keyDown || type == .keyUp || type == .flagsChanged,
-        let code = CGKeyCode(exactly: event.getIntegerValueField(.keyboardEventKeycode))
-      else {
-        remapper.cancelTap()
-        return true
-      }
-      shortcut = KeyboardShortcut(keyCode: code, flags: event.flags)
-      if type == .flagsChanged {
-        phase = .flagsChanged
-      } else {
-        onKeyboardEvent?()
-        let repeated = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
-        phase = .key(down: type == .keyDown, repeating: repeated)
-      }
+    guard let input = Input(type: type, event: event) else {
+      remapper.cancelTap()
+      return true
     }
+    if input.source == .keyboard { onKeyboardEvent?() }
 
     let action = remapper.handle(
-      shortcut, phase: phase, mode: inputMode, bindings: mappings.bindings)
+      input.stroke, phase: input.phase, mode: inputMode, bindings: mappings.bindings)
     if case .passThrough = action { return true }
     if case .record = action {
-      recorder.record(shortcut, inputOnly: media != nil || phase == .flagsChanged)
+      recorder.record(KeyboardShortcut(input.stroke), inputOnly: input.source != .keyboard)
     }
 
     // 修飾キー自体は常に通し、単押し成立時だけ追加のキーを送出する。
-    let output = action.output(flags: shortcut.flags)
-    if phase == .flagsChanged {
-      if let down = output?.event(keyDown: true), let up = output?.event(keyDown: false) {
+    guard let output = action.output(flags: input.stroke.flags) else {
+      return input.source == .modifier
+    }
+    switch input.source {
+    case .modifier:
+      if let down = output.event(keyDown: true), let up = output.event(keyDown: false) {
         post(down)
         post(up)
       }
       return true
-    }
-    guard let output else { return false }
-    if let media {
-      if let generated = output.event(keyDown: media.keyDown) { post(generated) }
+    case .media:
+      if let generated = output.event(keyDown: input.phase != .up) { post(generated) }
       return false
+    case .keyboard:
+      event.setIntegerValueField(.keyboardEventKeycode, value: Int64(output.keyCode))
+      event.flags = output.flags
+      return true
     }
-    event.setIntegerValueField(.keyboardEventKeycode, value: Int64(output.keyCode))
-    event.flags = output.flags
-    return true
+  }
+
+  private struct Input {
+    enum Source { case keyboard, modifier, media }
+
+    let source: Source
+    let stroke: KeyStroke
+    let phase: KeyRemapper.Phase
+
+    init?(type: CGEventType, event: CGEvent) {
+      switch type {
+      case .keyDown, .keyUp, .flagsChanged:
+        guard let code = CGKeyCode(exactly: event.getIntegerValueField(.keyboardEventKeycode))
+        else { return nil }
+        stroke = KeyStroke(keyCode: code, flags: event.flags)
+        if type == .flagsChanged {
+          source = .modifier
+          phase = .flagsChanged
+        } else {
+          source = .keyboard
+          let down = type == .keyDown
+          let repeated = down && event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+          phase = .key(down: down, repeating: repeated)
+        }
+      default:
+        guard let media = MediaKeyEvent(event) else { return nil }
+        source = .media
+        stroke = media.stroke
+        phase = .key(down: media.keyDown, repeating: media.isRepeat)
+      }
+    }
   }
 }

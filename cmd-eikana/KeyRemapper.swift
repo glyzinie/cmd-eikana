@@ -32,14 +32,15 @@ struct KeyRemapper {
     // 押下時の変換先を保持し、リピート・解放時の修飾フラグに同じ差分を適用する。
     case remap(CGKeyCode, removing: CGEventFlags, adding: CGEventFlags)
 
-    func output(flags: CGEventFlags) -> KeyboardShortcut? {
+    func output(flags: CGEventFlags) -> KeyStroke? {
       guard case .remap(let code, let removing, let adding) = self else { return nil }
-      return KeyboardShortcut(keyCode: code, flags: flags.subtracting(removing).union(adding))
+      return KeyStroke(keyCode: code, flags: flags.subtracting(removing).union(adding))
     }
   }
 
-  private var pressedKeys: [CGKeyCode: Action] = [:]
-  private var pressedModifiers: Set<CGKeyCode> = []
+  private var pressedKeys: [(code: CGKeyCode, action: Action)] = []
+  private var heldLeft: CGEventFlags = []
+  private var heldRight: CGEventFlags = []
   private var pendingTap: (code: CGKeyCode, action: Action)?
 
   mutating func cancelTap() {
@@ -47,49 +48,59 @@ struct KeyRemapper {
   }
 
   mutating func handle(
-    _ shortcut: KeyboardShortcut, phase: Phase, mode: Mode, bindings: KeyBindings
+    _ shortcut: KeyStroke, phase: Phase, mode: @autoclosure () -> Mode, bindings: KeyBindings
   ) -> Action {
     if phase == .flagsChanged {
-      return modifierAction(shortcut, mode: mode, bindings: bindings)
+      return modifierAction(shortcut, mode: mode(), bindings: bindings)
     }
 
     cancelTap()
     let code = shortcut.keyCode
-    if phase == .up { return pressedKeys.removeValue(forKey: code) ?? .passThrough }
-    if phase == .repeated { return pressedKeys[code] ?? .passThrough }
+    // 同時押しは少数なので配列を使う。重複した押下は以前の判定を置き換える。
+    if let index = pressedKeys.firstIndex(where: { $0.code == code }) {
+      if phase == .repeated { return pressedKeys[index].action }
+      let previous = pressedKeys.remove(at: index)
+      if phase == .up { return previous.action }
+    } else if phase != .down {
+      return .passThrough
+    }
 
-    switch mode {
+    // リピートと解放には押下時の判定を使うので、除外・編集中の確認は不要。
+    switch mode() {
     case .excluded:
-      pressedKeys[code] = nil
       return .passThrough
     case .recording:
       // 編集が先に終わっても、このキーのリピートと解放はアプリに渡さない。
-      pressedKeys[code] = .suppress
+      pressedKeys.append((code, .suppress))
       return .record
     case .normal:
       let action = bindings.action(for: shortcut)
-      pressedKeys[code] = action
+      pressedKeys.append((code, action))
       return action
     }
   }
 
   private mutating func modifierAction(
-    _ shortcut: KeyboardShortcut, mode: Mode, bindings: KeyBindings
+    _ shortcut: KeyStroke, mode: Mode, bindings: KeyBindings
   ) -> Action {
     let prior = pendingTap
     cancelTap()
     let code = shortcut.keyCode
-    guard let mask = KeyboardShortcut.modifierMasks[code] else { return .passThrough }
+    guard let (mask, right) = shortcut.modifier else { return .passThrough }
 
-    // 左右で同じフラグを共有するため、片方だけを離した場合も記録から判定する。
-    let wasPressed = pressedModifiers.remove(code) != nil
+    // 左右の押下状態を別々に持ち、片方だけを離した場合も解放として扱う。
+    let wasPressed = right ? heldRight.remove(mask) != nil : heldLeft.remove(mask) != nil
     if !shortcut.flags.contains(mask) || wasPressed {
       guard let prior, prior.code == code, mode == .normal else { return .passThrough }
       return prior.action
     }
 
-    let sameModifierHeld = pressedModifiers.contains { KeyboardShortcut.modifierMasks[$0] == mask }
-    pressedModifiers.insert(code)
+    let sameModifierHeld = (right ? heldLeft : heldRight).contains(mask)
+    if right {
+      heldRight.insert(mask)
+    } else {
+      heldLeft.insert(mask)
+    }
     if mode == .recording { return .record }
     guard mode == .normal, pressedKeys.isEmpty, !sameModifierHeld else { return .passThrough }
     pendingTap = (code, bindings.action(for: shortcut, modifierTap: true))
@@ -108,8 +119,8 @@ struct KeyBindings {
 
   init(_ mappings: [KeyMapping]) {
     for mapping in mappings where mapping.enable {
-      let input = mapping.input
-      let output = mapping.output
+      let input = mapping.input.stroke
+      let output = mapping.output.stroke
       let action: KeyRemapper.Action
       if output.keyCode == KeyboardShortcut.disabledKeyCode {
         action = .suppress
@@ -120,7 +131,7 @@ struct KeyBindings {
     }
   }
 
-  func action(for shortcut: KeyboardShortcut, modifierTap: Bool = false) -> KeyRemapper.Action {
+  func action(for shortcut: KeyStroke, modifierTap: Bool = false) -> KeyRemapper.Action {
     guard let rules = byCode[shortcut.keyCode] else { return .passThrough }
     let held = shortcut.modifiers
     for rule in rules where held.isSuperset(of: rule.required) {

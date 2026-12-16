@@ -11,7 +11,7 @@
 import Cocoa
 
 struct MediaKeyEvent {
-  let shortcut: KeyboardShortcut
+  let stroke: KeyStroke
   let keyDown: Bool
   let isRepeat: Bool
 
@@ -25,7 +25,7 @@ struct MediaKeyEvent {
     guard let code = CGKeyCode(exactly: Int(KeyboardShortcut.mediaKeyOffset) + mediaCode) else {
       return nil
     }
-    shortcut = KeyboardShortcut(keyCode: code, flags: event.flags)
+    stroke = KeyStroke(keyCode: code, flags: event.flags)
     keyDown = ((data & 0xff00) >> 8) == 0xa
     isRepeat = data & 1 != 0
   }
