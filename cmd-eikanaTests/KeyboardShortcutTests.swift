@@ -170,9 +170,10 @@ struct KeyboardShortcutTests {
   @Test func toStringModifierKeyItself() {
     // 修飾キー自身のtoString
     let shortcut = createShortcut(keyCode: Constants.commandL, flags: Constants.maskCommand)
-    // keyCode 55 = "Command_L"
-    // isCommandDown() == false なので ⌘ は付かない
-    #expect(shortcut.toString() == "Command_L")
+    // キー名に含まれる記号のほかに、修飾フラグの ⌘ は付かない。
+    #expect(shortcut.toString().filter { $0 == "⌘" }.count == 1)
+    #expect(shortcut.toString() == createShortcut(keyCode: Constants.commandL).toString())
+    #expect(shortcut.toString() != createShortcut(keyCode: Constants.commandR).toString())
   }
 
   @Test func toStringWithCapsLockFlag() {

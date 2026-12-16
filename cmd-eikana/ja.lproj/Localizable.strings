@@ -3,6 +3,11 @@
 "about.fork" = "フォーク元：";
 "about.original" = "オリジナル：";
 "preferences.menu.title" = "設定…";
+"key.left" = "左 %@（%@）";
+"key.right" = "右 %@（%@）";
+"key.eisu" = "英数";
+"key.kana" = "かな";
+"key.disable" = "無効";
 "permission.appLocation" = "実行中のアプリ：%@";
 "cancel" = "キャンセル";
 "permission.menu.title" = "権限…";

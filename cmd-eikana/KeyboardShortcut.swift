@@ -121,6 +121,14 @@ final class KeyboardShortcut: NSObject {
   }
 }
 
+private func modifierName(_ name: String, symbol: String, right: Bool) -> String {
+  let format =
+    right
+    ? NSLocalizedString("key.right", value: "Right %@ (%@)", comment: "Right modifier and symbol")
+    : NSLocalizedString("key.left", value: "Left %@ (%@)", comment: "Left modifier and symbol")
+  return String(format: format, name, symbol)
+}
+
 private let keyCodeDictionary: [CGKeyCode: String] = [
   0: "A",
   1: "S",
@@ -176,15 +184,15 @@ private let keyCodeDictionary: [CGKeyCode: String] = [
   51: "⌫",
   52: "Enter_POWERBOOK",
   53: "⎋",
-  54: "Command_R",
-  55: "Command_L",
-  56: "Shift_L",
-  57: "CapsLock",
-  58: "Option_L",
-  59: "Control_L",
-  60: "Shift_R",
-  61: "Option_R",
-  62: "Control_R",
+  54: modifierName("Command", symbol: "⌘", right: true),
+  55: modifierName("Command", symbol: "⌘", right: false),
+  56: modifierName("Shift", symbol: "⇧", right: false),
+  57: "Caps Lock",
+  58: modifierName("Option", symbol: "⌥", right: false),
+  59: modifierName("Control", symbol: "⌃", right: false),
+  60: modifierName("Shift", symbol: "⇧", right: true),
+  61: modifierName("Option", symbol: "⌥", right: true),
+  62: modifierName("Control", symbol: "⌃", right: true),
   63: "Fn",
   64: "F17",
   65: "Keypad_Dot",
@@ -217,9 +225,9 @@ private let keyCodeDictionary: [CGKeyCode: String] = [
   99: "F3",
   100: "F8",
   101: "F9",
-  102: "英数",
+  102: NSLocalizedString("key.eisu", value: "英数", comment: "Japanese Eisu key"),
   103: "F11",
-  104: "かな",
+  104: NSLocalizedString("key.kana", value: "かな", comment: "Japanese Kana key"),
   105: "F13",
   106: "F16",
   107: "F14",
@@ -248,7 +256,8 @@ private let keyCodeDictionary: [CGKeyCode: String] = [
   145: "BRIGHTNESS_DOWN",
   160: "Expose_All",
 
-  KeyboardShortcut.disabledKeyCode: "Disable",
+  KeyboardShortcut.disabledKeyCode: NSLocalizedString(
+    "key.disable", value: "Disable", comment: "Suppress a key"),
   KeyboardShortcut.mediaKeyOffset + UInt16(NX_KEYTYPE_SOUND_UP): "Sound_up",
   KeyboardShortcut.mediaKeyOffset + UInt16(NX_KEYTYPE_SOUND_DOWN): "Sound_down",
   KeyboardShortcut.mediaKeyOffset + UInt16(NX_KEYTYPE_BRIGHTNESS_UP): "Brightness_up",

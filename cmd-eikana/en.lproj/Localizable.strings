@@ -3,6 +3,11 @@
 "about.fork" = "Forked from:";
 "about.original" = "Original:";
 "preferences.menu.title" = "Preferences…";
+"key.left" = "Left %@ (%@)";
+"key.right" = "Right %@ (%@)";
+"key.eisu" = "Eisuu";
+"key.kana" = "Kana";
+"key.disable" = "Disable";
 "permission.appLocation" = "Running copy: %@";
 "cancel" = "Cancel";
 "permission.menu.title" = "Permissions…";

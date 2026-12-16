@@ -91,7 +91,7 @@ struct ShortcutsControllerTests {
       table.view(atColumn: 0, row: 1, makeIfNecessary: true)?.subviews.first as? KeyTextField)
     #expect(input.recorder === preferences.recorder)
     #expect(input.field == .input)
-    #expect(input.stringValue == "Command_R")
+    #expect(input.stringValue == createShortcut(keyCode: 54).toString())
     try #require(window.makeFirstResponder(input))
     try #require(preferences.recorder.isRecording)
     preferences.recorder.record(createShortcut(keyCode: 8), inputOnly: false)
