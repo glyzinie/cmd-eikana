@@ -150,11 +150,12 @@ extension PermissionsController.Environment {
           if !CGPreflightPostEventAccess() {
             _ = CGRequestPostEventAccess()
           }
-          let promptKey = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+          // kAXTrustedCheckOptionTargetBundleIdentifier / kAXTrustedCheckTargetAllApplications
+          // は macOS 27.3 SDK で追加されたため、SDK 27.0 (Xcode 27.1) でもビルドできるよう
+          // 文字列キーと値で指定する。
           let options: [String: Any] = [
-            promptKey: true,
-            kAXTrustedCheckOptionTargetBundleIdentifier as String:
-              kAXTrustedCheckTargetAllApplications as String,
+            "AXTrustedCheckOptionPrompt": true,
+            "AXTrustedCheckOptionTargetBundleIdentifier": "*",
           ]
           _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
         } else {
