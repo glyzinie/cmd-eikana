@@ -4,7 +4,7 @@ cmd-eikana
 ![Test](https://github.com/glyzinie/cmd-eikana/actions/workflows/test.yml/badge.svg)
 ![Build](https://github.com/glyzinie/cmd-eikana/actions/workflows/build.yml/badge.svg)
 ![License](https://img.shields.io/github/license/glyzinie/cmd-eikana)
-![Platform](https://img.shields.io/badge/platform-macOS%2026.0%2B-blue)
+![Platform](https://img.shields.io/badge/platform-macOS%2027.0%2B-blue)
 
 This is a fork of [iMasanari/cmd-eikana](https://github.com/iMasanari/cmd-eikana) for Apple Silicon Macs.
 
@@ -17,7 +17,7 @@ This is a fork of [iMasanari/cmd-eikana](https://github.com/iMasanari/cmd-eikana
 
 ### オリジナル版との違い
 - Apple Silicon (arm64) ネイティブ専用ビルド
-- 最小動作要件: macOS 26.0 以降
+- 最小動作要件: macOS 27.0 以降
 - Swift 6.0 / Xcode 26 系ツールチェーン
 - ログイン項目の登録に最新の ServiceManagement API (`SMAppService`) を使用
 - Bundle ID: `net.cmd-eikana`
@@ -52,7 +52,7 @@ cmd-eikana.appをゴミ箱に入れてください。
 
 ## 動作確認環境
 
-- macOS 26 以降 (Apple Silicon)
+- macOS 27 以降 (Apple Silicon)
 
 ## ビルド方法
 

@@ -27,7 +27,7 @@ macOSで左右のコマンドキーを単体で押したときに英数/かな�
 <div style="text-align: center; margin: 2em 0;">
   <a href="https://github.com/glyzinie/cmd-eikana/releases/latest" style="display: inline-flex; align-items: center; background: #4a90d9; color: white; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-size: 1.1em;">
     Download cmd-eikana-v0.0.1
-    <span style="background: #666; color: white; padding: 4px 10px; border-radius: 4px; margin-left: 12px; font-size: 0.85em;">macOS 26.0+ / Apple Silicon</span>
+    <span style="background: #666; color: white; padding: 4px 10px; border-radius: 4px; margin-left: 12px; font-size: 0.85em;">macOS 27.0+ / Apple Silicon</span>
   </a>
   <div style="margin-top: 1em;">
     <a href="https://github.com/glyzinie/cmd-eikana">View project on GitHub</a>

@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-27
     timeout-minutes: 20
     env:
       BUILD_CONFIGURATION: ${{ (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main') && 'Release' || 'Debug' }}
