@@ -14,7 +14,7 @@ import Cocoa
 @MainActor
 @objc(AppDelegate)
 class AppDelegate: NSObject, NSApplicationDelegate {
-  private var preferenceWindowController: PreferenceWindowController?
+  private var preferences: PreferenceWindowPresenter?
   private var keyEvent: KeyEvent?
   private var permissionsController: PermissionsController?
   private var statusItem: NSStatusItem?
@@ -36,9 +36,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
     let mappings = MappingStore(defaults: defaults)
     let applications = ApplicationList(defaults: defaults)
-    let preferences = PreferenceWindowController.make(
+    let preferences = PreferenceWindowPresenter(
       mappings: mappings, applications: applications, general: general)
-    preferenceWindowController = preferences
+    self.preferences = preferences
 
     let keyEvent = KeyEvent(
       mappings: mappings, applications: applications, recorder: preferences.recorder)
@@ -111,26 +111,26 @@ class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   func applicationDidResignActive(_ notification: Notification) {
-    preferenceWindowController?.recorder.finish()
+    preferences?.recorder.finish()
   }
 
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
   {
-    preferenceWindowController?.showAndActivate(self)
+    preferences?.controllerForDisplay().showAndActivate(self)
     return false
   }
 
   @IBAction func openAbout(_ sender: Any?) {
-    preferenceWindowController?.recorder.finish()
+    preferences?.recorder.finish()
     AboutPanel.show()
   }
 
   @objc private func openPreferences(_ sender: NSMenuItem) {
-    preferenceWindowController?.showAndActivate(self)
+    preferences?.controllerForDisplay().showAndActivate(self)
   }
 
   @objc private func showPermissions(_ sender: NSMenuItem) {
-    preferenceWindowController?.recorder.finish()
+    preferences?.recorder.finish()
     permissionsController?.showPermissionGuide(force: true)
   }
 

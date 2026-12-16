@@ -66,9 +66,13 @@ struct ShortcutsControllerTests {
     let mappings = MappingStore(defaults: defaults)
     let login = LoginItem(
       defaults: defaults, readStatus: { .notRegistered }, register: {}, unregister: {})
-    let preferences = PreferenceWindowController.make(
+    let presenter = PreferenceWindowPresenter(
       mappings: mappings, applications: ApplicationList(defaults: defaults),
       general: GeneralSettings(defaults: defaults, loginItem: login) { _ in })
+    #expect(presenter.controller == nil)
+    let preferences = presenter.controllerForDisplay()
+    #expect(presenter.controllerForDisplay() === preferences)
+    let window = try #require(preferences.window)
     let tabs = try #require(preferences.contentViewController as? NSTabViewController)
     try #require(tabs.tabViewItems.count == 3)
     let shortcuts = try #require(tabs.tabViewItems[0].viewController as? ShortcutsController)
@@ -98,6 +102,20 @@ struct ShortcutsControllerTests {
     _ = general.view
     #expect(general.showIcon?.action == #selector(ViewController.clickShowIcon(_:)))
     #expect(general.lunchAtStartup?.action == #selector(ViewController.clickLunchAtStartup(_:)))
+
+    tabs.transitionOptions = []
+    tabs.selectedTabViewItemIndex = 1
+    window.setContentSize(NSSize(width: 750, height: 450))
+    let frame = window.frame
+    window.close()
+    #expect(presenter.controllerForDisplay() === preferences)
+    presenter.discardClosedWindow()
+    #expect(presenter.controller == nil)
+    let reopened = presenter.controllerForDisplay()
+    #expect(reopened !== preferences)
+    #expect(reopened.window?.frame.size == frame.size)
+    #expect((reopened.contentViewController as? NSTabViewController)?.selectedTabViewItemIndex == 1)
+    reopened.window?.close()
   }
 
   @Test func windowConnectsAllTabsToTheSameSettingsAndRecorder() throws {
@@ -116,14 +134,16 @@ struct ShortcutsControllerTests {
     tabs.tabViewItems = [shortcuts, exclusions, general].map { NSTabViewItem(viewController: $0) }
     let window = NSWindow(contentViewController: tabs)
     defer { window.orderOut(nil) }
-    let preferences = PreferenceWindowController(window: window)
+    let controller = PreferenceWindowController(window: window)
     var visible = false
     let loginItem = LoginItem(
       defaults: storage.defaults, readStatus: { .notRegistered }, register: {}, unregister: {})
     let settings = GeneralSettings(defaults: storage.defaults, loginItem: loginItem) {
       visible = $0
     }
-    preferences.configure(mappings: mappings, applications: applications, general: settings)
+    let preferences = PreferenceWindowPresenter(
+      mappings: mappings, applications: applications, general: settings)
+    controller.configure(preferences)
     let tabBar = try #require(tabs.view.subviews.compactMap { $0 as? NSSegmentedControl }.first)
     #expect(tabBar.role == .tabs)
     #expect(tabBar.segmentCount == 3)

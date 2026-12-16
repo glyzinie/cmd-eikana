@@ -10,25 +10,72 @@
 
 import Cocoa
 
-@objc(PreferenceWindowController)
-class PreferenceWindowController: NSWindowController, NSWindowDelegate {
+/// 初めて開くまでウインドウを読み込まない。再表示には同じ画面を使う。
+@MainActor
+final class PreferenceWindowPresenter {
   let recorder = ShortcutRecorder()
+  fileprivate let mappings: MappingStore
+  fileprivate let applications: ApplicationList
+  fileprivate let general: GeneralSettings
 
-  static func make(
-    mappings: MappingStore, applications: ApplicationList, general: GeneralSettings
-  ) -> PreferenceWindowController {
-    let storyboard = NSStoryboard(name: "Main", bundle: Bundle(for: self))
+  private(set) var controller: PreferenceWindowController?
+  private var memoryPressure: DispatchSourceMemoryPressure?
+  private var lastFrame: NSRect?
+  private var lastTab = 0
+
+  init(mappings: MappingStore, applications: ApplicationList, general: GeneralSettings) {
+    self.mappings = mappings
+    self.applications = applications
+    self.general = general
+  }
+
+  func controllerForDisplay() -> PreferenceWindowController {
+    if let controller { return controller }
+    let storyboard = NSStoryboard(
+      name: "Main", bundle: Bundle(for: PreferenceWindowController.self))
     guard
       let controller = storyboard.instantiateController(withIdentifier: "Preference")
         as? PreferenceWindowController
     else { preconditionFailure("Main.storyboard: PreferenceWindowController") }
-    controller.configure(mappings: mappings, applications: applications, general: general)
+    controller.configure(self)
+    if let lastFrame, let window = controller.window {
+      window.setFrame(lastFrame, display: false)
+    }
+    if lastTab != 0, let tabs = controller.contentViewController as? NSTabViewController,
+      tabs.tabViewItems.indices.contains(lastTab)
+    {
+      tabs.selectedTabViewItemIndex = lastTab
+    }
+    self.controller = controller
+
+    let source = DispatchSource.makeMemoryPressureSource(
+      eventMask: [.warning, .critical], queue: .main)
+    source.setEventHandler { [weak self] in self?.discardClosedWindow() }
+    source.activate()
+    memoryPressure = source
     return controller
   }
 
-  func configure(
-    mappings: MappingStore, applications: ApplicationList, general: GeneralSettings
-  ) {
+  /// メモリが不足したときだけ閉じた画面を手放す。編集中・最小化中の画面は残す。
+  func discardClosedWindow() {
+    guard let controller, let window = controller.window, !window.isVisible,
+      !window.isMiniaturized, !recorder.isRecording
+    else { return }
+    lastFrame = window.frame
+    lastTab =
+      (controller.contentViewController as? NSTabViewController)?.selectedTabViewItemIndex ?? 0
+    self.controller = nil
+    memoryPressure?.cancel()
+    memoryPressure = nil
+  }
+}
+
+@objc(PreferenceWindowController)
+class PreferenceWindowController: NSWindowController, NSWindowDelegate {
+  private weak var presenter: PreferenceWindowPresenter?
+
+  func configure(_ presenter: PreferenceWindowPresenter) {
+    self.presenter = presenter
     guard let tabs = contentViewController as? NSTabViewController else {
       assertionFailure("Main.storyboard: NSTabViewController")
       return
@@ -41,13 +88,13 @@ class PreferenceWindowController: NSWindowController, NSWindowDelegate {
       switch item.viewController {
       case let shortcuts as ShortcutsController:
         symbol = "keyboard"
-        shortcuts.configure(mappings: mappings, recorder: recorder)
+        shortcuts.configure(mappings: presenter.mappings, recorder: presenter.recorder)
       case let exclusions as ExclusionAppsController:
         symbol = "app.badge"
-        exclusions.applications = applications
+        exclusions.applications = presenter.applications
       case let controller as ViewController:
         symbol = "gearshape"
-        controller.settings = general
+        controller.settings = presenter.general
       default:
         continue
       }
@@ -65,8 +112,12 @@ class PreferenceWindowController: NSWindowController, NSWindowDelegate {
       tabs.tabViewItems.indices.contains(sender.selectedSegment)
     else { return }
     // AppKit がタブごとのフォーカスを記憶する前に、キー入力を確定する。
-    recorder.finish()
+    presenter?.recorder.finish()
     tabs.selectedTabViewItemIndex = sender.selectedSegment
+  }
+
+  func windowWillClose(_ notification: Notification) {
+    presenter?.recorder.finish()
   }
 
   func showAndActivate(_ sender: AnyObject?) {
@@ -76,6 +127,6 @@ class PreferenceWindowController: NSWindowController, NSWindowDelegate {
   }
 
   override func mouseDown(with event: NSEvent) {
-    recorder.finish()
+    presenter?.recorder.finish()
   }
 }
