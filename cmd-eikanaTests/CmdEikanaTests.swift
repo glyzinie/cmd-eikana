@@ -62,6 +62,30 @@ struct CmdEikanaTests {
 struct LoginItemTests {
   private let storage = TestDefaults()
 
+  @Test func matchingLoginStateNeedsOnlyOneSystemQuery() {
+    var reads = 0
+    var writes = 0
+    var state = SMAppService.Status.notRegistered
+    let item = LoginItem(
+      defaults: storage.defaults,
+      readStatus: {
+        reads += 1
+        return state
+      },
+      register: { writes += 1 }, unregister: { writes += 1 })
+    item.setEnabled(false)
+    // 初回起動を判別するので、未保存と false は区別する。
+    #expect(storage.defaults.object(forKey: "lunchAtStartup") as? Bool == false)
+    state = .requiresApproval
+    item.setEnabled(true)
+    #expect(!storage.defaults.bool(forKey: "lunchAtStartup"))
+    state = .enabled
+    item.setEnabled(true)
+    #expect(storage.defaults.bool(forKey: "lunchAtStartup"))
+    #expect(reads == 3)
+    #expect(writes == 0)
+  }
+
   @Test func failedAutoRegistrationDoesNotSaveEnabled() {
     let defaults = storage.defaults
     var attempts = 0
@@ -75,6 +99,8 @@ struct LoginItemTests {
     #expect(attempts == 1)
     #expect(item.lastError != nil)
     #expect(!defaults.bool(forKey: "lunchAtStartup"))
+    item.configureAtLaunch(currentVersion: "1")
+    #expect(attempts == 1)
   }
 
   @Test func approvalAndExternalChangesFollowSystemState() {

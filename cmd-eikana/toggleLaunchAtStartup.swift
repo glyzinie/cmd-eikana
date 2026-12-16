@@ -22,12 +22,15 @@ func shouldReregisterLaunchAtStartup(
   currentVersion: String?,
   launchAtStartupEnabled: Bool
 ) -> Bool {
-  guard lastVersion != currentVersion else { return false }
-  return launchAtStartupEnabled
+  launchAtStartupEnabled && lastVersion != currentVersion
 }
 
 @MainActor
 final class LoginItem {
+  // 既存ユーザーの設定キーは綴りを含めて維持する。
+  private static let enabledKey = "lunchAtStartup"
+  private static let versionKey = "lastLaunchVersion"
+
   static func live(defaults: UserDefaults) -> LoginItem {
     let service = SMAppService.loginItem(identifier: "net.cmd-eikana-helper")
     return LoginItem(
@@ -53,26 +56,32 @@ final class LoginItem {
   }
 
   func configureAtLaunch(currentVersion: String?) {
-    // 既存ユーザーの設定キーは綴りを含めて維持する。
-    let firstLaunch = defaults.object(forKey: "lunchAtStartup") == nil
+    let lastVersion = defaults.string(forKey: Self.versionKey)
+    let firstLaunch = defaults.object(forKey: Self.enabledKey) == nil
     let migrate = shouldReregisterLaunchAtStartup(
-      lastVersion: defaults.string(forKey: "lastLaunchVersion"),
+      lastVersion: lastVersion,
       currentVersion: currentVersion,
-      launchAtStartupEnabled: defaults.bool(forKey: "lunchAtStartup"))
+      launchAtStartupEnabled: defaults.bool(forKey: Self.enabledKey))
     if firstLaunch || migrate {
       setEnabled(true)
     } else {
       refresh()
     }
-    defaults.set(currentVersion, forKey: "lastLaunchVersion")
+    if lastVersion != currentVersion { defaults.set(currentVersion, forKey: Self.versionKey) }
   }
 
   @discardableResult
   func refresh() -> SMAppService.Status {
-    let status = readStatus()
+    updateStatus(readStatus())
+  }
+
+  private func updateStatus(_ status: SMAppService.Status) -> SMAppService.Status {
     if let previousStatus, status != previousStatus { lastError = nil }
     previousStatus = status
-    defaults.set(status == .enabled, forKey: "lunchAtStartup")
+    let enabled = status == .enabled
+    if defaults.object(forKey: Self.enabledKey) as? Bool != enabled {
+      defaults.set(enabled, forKey: Self.enabledKey)
+    }
     return status
   }
 
@@ -81,10 +90,11 @@ final class LoginItem {
     lastError = nil
     let status = readStatus()
     let registered = status == .enabled || status == .requiresApproval
+    guard enabled != registered else { return updateStatus(status) }
     do {
-      if enabled && !registered {
+      if enabled {
         try register()
-      } else if !enabled && registered {
+      } else {
         try unregister()
       }
     } catch {

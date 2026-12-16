@@ -17,32 +17,12 @@
 
 - (void)applicationDidFinishLaunching:(NSNotification *)aNotification
 {
-    // Check whether the main application is running and active
-    BOOL running = NO;
-    BOOL active = NO;
-    
-    NSArray *applications = [NSRunningApplication runningApplicationsWithBundleIdentifier: @"net.cmd-eikana"];
-    if (applications.count > 0) {
-        NSRunningApplication *application = [applications firstObject];
-        
-        running = YES;
-        active = [application isActive];
-    }
-    
-    if (!running && !active) {
-        // Launch main application
-        NSURL *applicationURL = [NSURL URLWithString:[NSString stringWithFormat:@"%@://", @"net.cmd-eikana"]];
+    NSString *bundleID = @"net.cmd-eikana";
+    if ([NSRunningApplication runningApplicationsWithBundleIdentifier:bundleID].count == 0) {
+        NSURL *applicationURL = [NSURL URLWithString:[bundleID stringByAppendingString:@"://"]];
         [[NSWorkspace sharedWorkspace] openURL:applicationURL];
     }
-    
-    // Quit
     [NSApp terminate:nil];
 }
-
-
-- (void)applicationWillTerminate:(NSNotification *)aNotification {
-    // Insert code here to tear down your application
-}
-
 
 @end
