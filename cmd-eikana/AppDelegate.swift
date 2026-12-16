@@ -121,6 +121,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     menu.addItem(
       withTitle: "Preferences...", action: #selector(AppDelegate.openPreferencesSerector(_:)),
       keyEquivalent: "")
+    menu.addItem(
+      withTitle: NSLocalizedString("permission.menu.title", comment: "Permissions menu item"),
+      action: #selector(AppDelegate.showPermissions(_:)), keyEquivalent: "")
     menu.addItem(NSMenuItem.separator())
     menu.addItem(
       withTitle: "Restart", action: #selector(AppDelegate.restart(_:)), keyEquivalent: "")
@@ -159,6 +162,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
   }
   @IBAction func openPreferencesSerector(_ sender: NSButton) {
     preferenceWindowController.showAndActivate(self)
+  }
+  @IBAction func showPermissions(_ sender: Any?) {
+    keyEvent.showPermissionGuide(force: true)
   }
 
   @IBAction func launch(_ sender: NSButton) {

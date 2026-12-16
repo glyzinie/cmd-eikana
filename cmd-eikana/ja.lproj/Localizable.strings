@@ -1,1 +1,13 @@
 "cancel" = "キャンセル";
+"permission.menu.title" = "権限…";
+"permission.openSettings" = "システム設定を開く";
+"permission.later" = "あとで";
+"permission.ok" = "OK";
+"permission.granted.title" = "権限は有効です";
+"permission.granted.informative" = "cmd-eikana は必要な権限を持っており、キーをリマップできます。";
+"permission.notGranted.title" = "権限が必要です";
+"permission.notGranted.informative" = "cmd-eikana がキーをリマップするには「システムとアプリの保護の上書き」の権限が必要です。\n\n1. 「システム設定」→「プライバシーとセキュリティ」→「システムとアプリの保護の上書き」を開きます。\n2. 「+」をクリックし、「最近のリクエスト」にある cmd-eikana を選択します。\n3. 「アプリを選択」ではなく「システム保護を上書き」（または「システムの保護を回避」）を選択し、警告を確認して許可します。\n\n「アプリを選択」や「最初に確認」では、システム全体のキー入力を取得・リマップできません。入力監視の項目にも表示される場合は、そちらでも cmd-eikana を許可してください。許可後に動作しない場合は cmd-eikana を再起動してください。";
+"permission.limited.title" = "権限の範囲が不足しています";
+"permission.limited.informative" = "cmd-eikana は「アプリを選択」で追加されているため、グローバルなキーイベントを受信できません。\n\n「システム設定」→「プライバシーとセキュリティ」→「システムとアプリの保護の上書き」で cmd-eikana を「−」で削除し、再度「+」から追加して「システム保護を上書き」（または「システムの保護を回避」）を選択してください。\n\n変更後は cmd-eikana を再起動してください。";
+"permission.pending.title" = "権限の確認";
+"permission.pending.informative" = "権限を許可した場合、次にキーを押したときから cmd-eikana が動作します。動作しない場合は、「システムとアプリの保護の上書き」で cmd-eikana が「アプリを選択」や「最初に確認」ではなく「システム保護を上書き」（または「システムの保護を回避」）で追加されているか確認してください。\n\n許可後に cmd-eikana の再起動が必要な場合があります。";

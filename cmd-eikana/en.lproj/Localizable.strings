@@ -1,1 +1,13 @@
 "cancel" = "Cancel";
+"permission.menu.title" = "Permissions…";
+"permission.openSettings" = "Open System Settings";
+"permission.later" = "Later";
+"permission.ok" = "OK";
+"permission.granted.title" = "Permission Granted";
+"permission.granted.informative" = "cmd-eikana has the required permission and is ready to remap keys.";
+"permission.notGranted.title" = "Permission Required";
+"permission.notGranted.informative" = "cmd-eikana needs “System & App Protection Override” permission to remap keys.\n\n1. Open System Settings > Privacy & Security > System & App Protection Override.\n2. Click + and select cmd-eikana (look under “Recently Requested”).\n3. Choose “Override System Protections” (not “Choose Apps”), then confirm the warnings.\n\n“Choose Apps” and “Ask First” cannot capture or remap keys system-wide. If Input Monitoring is also listed, allow cmd-eikana there as well. If it still does not work after granting, restart cmd-eikana.";
+"permission.limited.title" = "Permission Scope Is Too Limited";
+"permission.limited.informative" = "cmd-eikana was added with “Choose Apps,” which cannot receive global key events.\n\nOpen System Settings > Privacy & Security > System & App Protection Override, remove cmd-eikana with −, then click + and add it again with “Override System Protections.”\n\nRestart cmd-eikana after changing the permission.";
+"permission.pending.title" = "Permission Check";
+"permission.pending.informative" = "If you granted permission, cmd-eikana will start working when you next press a key. If not, make sure cmd-eikana is added under “System & App Protection Override” with “Override System Protections” (not “Choose Apps” or “Ask First”).\n\nYou may need to restart cmd-eikana after granting permission.";

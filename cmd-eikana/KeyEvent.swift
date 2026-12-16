@@ -26,6 +26,10 @@ class KeyEvent: NSObject {
   private var runLoopSource: CFRunLoopSource?
   private var globalMouseMonitor: Any?
   private var localMouseMonitor: Any?
+  private var permissionTimer: Timer?
+  private var trustedAtLaunch = false
+  private var hasHeardEvent = false
+  private var permissionGuideShown = false
 
   override init() {
     super.init()
@@ -38,41 +42,136 @@ class KeyEvent: NSObject {
       name: NSWorkspace.didActivateApplicationNotification,
       object: nil)
 
-    // Input Monitoring権限のチェック (macOS 10.15+)
-    if #available(macOS 10.15, *) {
-      if !CGPreflightListenEventAccess() {
-        CGRequestListenEventAccess()
-      }
+    trustedAtLaunch = AXIsProcessTrusted()
+    requestPermissions()
+
+    let status = permissionStatus()
+    if #available(macOS 27.3, *), status != .granted {
+      showPermissionGuide()
     }
 
-    // Accessibility権限のチェック
-    let options: CFDictionary = ["AXTrustedCheckOptionPrompt": true] as NSDictionary
-
-    if !AXIsProcessTrustedWithOptions(options) {
-      // アクセシビリティに設定されていない場合、設定されるまでループで待つ
-      Timer.scheduledTimer(
-        timeInterval: 1.0,
-        target: self,
-        selector: #selector(KeyEvent.watchAXIsProcess(_:)),
-        userInfo: nil,
-        repeats: true)
+    if status == .granted {
+      if !watch() {
+        schedulePermissionTimer()
+      }
     } else {
-      self.watch()
+      if status == .limited || status == .pending {
+        _ = watch()
+      }
+      schedulePermissionTimer()
     }
   }
 
-  @objc func watchAXIsProcess(_ timer: Timer) {
-    // macOS 10.15+ではInput Monitoring権限も確認
-    if #available(macOS 10.15, *) {
-      if AXIsProcessTrusted() && CGPreflightListenEventAccess() {
-        timer.invalidate()
-        self.watch()
+  private func requestPermissions() {
+    if !CGPreflightListenEventAccess() {
+      _ = CGRequestListenEventAccess()
+    }
+
+    if #available(macOS 27.3, *) {
+      if !CGPreflightPostEventAccess() {
+        _ = CGRequestPostEventAccess()
       }
+      let promptKey = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+      let options: [String: Any] = [
+        promptKey: true,
+        kAXTrustedCheckOptionTargetBundleIdentifier as String:
+          kAXTrustedCheckTargetAllApplications as String,
+      ]
+      _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
     } else {
-      if AXIsProcessTrusted() {
+      let options: CFDictionary = ["AXTrustedCheckOptionPrompt": true] as NSDictionary
+      _ = AXIsProcessTrustedWithOptions(options)
+    }
+  }
+
+  private var usesSplitPermissions: Bool {
+    if #available(macOS 27.3, *) {
+      return true
+    }
+    return false
+  }
+
+  func permissionStatus() -> KeyEventPermissionStatus {
+    resolveKeyEventPermissionStatus(
+      splitPermissions: usesSplitPermissions,
+      axTrusted: AXIsProcessTrusted(),
+      listenEventAccess: CGPreflightListenEventAccess(),
+      postEventAccess: CGPreflightPostEventAccess(),
+      heardEvent: hasHeardEvent,
+      trustedAtLaunch: trustedAtLaunch)
+  }
+
+  private func schedulePermissionTimer() {
+    guard permissionTimer == nil else { return }
+    permissionTimer = Timer.scheduledTimer(
+      timeInterval: 1.0,
+      target: self,
+      selector: #selector(KeyEvent.checkPermission(_:)),
+      userInfo: nil,
+      repeats: true)
+  }
+
+  @objc func checkPermission(_ timer: Timer) {
+    let status = permissionStatus()
+    switch status {
+    case .granted:
+      if watch() {
         timer.invalidate()
-        self.watch()
+        permissionTimer = nil
       }
+    case .limited, .pending:
+      // Choose Apps でも AXIsProcessTrusted は true になるため、
+      // タップを作って実際にイベントが届くかでフルコントロールを判定する。
+      if AXIsProcessTrusted() && eventTap == nil {
+        _ = watch()
+      }
+    case .notGranted:
+      break
+    }
+  }
+
+  func showPermissionGuide(force: Bool = false) {
+    let status = permissionStatus()
+    if !force && permissionGuideShown {
+      return
+    }
+    permissionGuideShown = true
+
+    let alert = NSAlert()
+    switch status {
+    case .granted:
+      alert.messageText = NSLocalizedString(
+        "permission.granted.title", comment: "Granted permission alert title")
+      alert.informativeText = NSLocalizedString(
+        "permission.granted.informative", comment: "Granted permission alert body")
+      alert.addButton(withTitle: NSLocalizedString("permission.ok", comment: "OK button"))
+      NSApp.activate(ignoringOtherApps: true)
+      alert.runModal()
+      return
+    case .notGranted:
+      alert.messageText = NSLocalizedString(
+        "permission.notGranted.title", comment: "Permission required alert title")
+      alert.informativeText = NSLocalizedString(
+        "permission.notGranted.informative", comment: "Permission required alert body")
+    case .limited:
+      alert.messageText = NSLocalizedString(
+        "permission.limited.title", comment: "Limited permission alert title")
+      alert.informativeText = NSLocalizedString(
+        "permission.limited.informative", comment: "Limited permission alert body")
+    case .pending:
+      alert.messageText = NSLocalizedString(
+        "permission.pending.title", comment: "Pending permission alert title")
+      alert.informativeText = NSLocalizedString(
+        "permission.pending.informative", comment: "Pending permission alert body")
+    }
+    alert.addButton(
+      withTitle: NSLocalizedString(
+        "permission.openSettings", comment: "Open System Settings button"))
+    alert.addButton(withTitle: NSLocalizedString("permission.later", comment: "Later button"))
+
+    NSApp.activate(ignoringOtherApps: true)
+    if alert.runModal() == .alertFirstButtonReturn {
+      PermissionSettingsOpener.open()
     }
   }
 
@@ -98,8 +197,9 @@ class KeyEvent: NSObject {
     }
   }
 
-  func watch() {
-    guard eventTap == nil else { return }
+  @discardableResult
+  func watch() -> Bool {
+    guard eventTap == nil else { return true }
 
     // マウスのドラッグバグ回避のため、NSEventとCGEventを併用
     // CGEventのみでやる方法を捜索中
@@ -167,14 +267,24 @@ class KeyEvent: NSObject {
       )
     else {
       print("failed to create event tap")
-      exit(1)
+      if let globalMouseMonitor {
+        NSEvent.removeMonitor(globalMouseMonitor)
+        self.globalMouseMonitor = nil
+      }
+      if let localMouseMonitor {
+        NSEvent.removeMonitor(localMouseMonitor)
+        self.localMouseMonitor = nil
+      }
+      return false
     }
 
     self.eventTap = eventTap
+    hasHeardEvent = false
     runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, eventTap, 0)
 
     CFRunLoopAddSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
     CGEvent.tapEnable(tap: eventTap, enable: true)
+    return true
   }
 
   func eventCallback(proxy: CGEventTapProxy, type: CGEventType, event: CGEvent) -> Unmanaged<
@@ -185,6 +295,10 @@ class KeyEvent: NSObject {
         CGEvent.tapEnable(tap: eventTap, enable: true)
       }
       return Unmanaged.passUnretained(event)
+    }
+
+    if !hasHeardEvent {
+      hasHeardEvent = true
     }
 
     if isExclusionApp {
