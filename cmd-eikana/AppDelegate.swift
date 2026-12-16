@@ -22,6 +22,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
   var windowController: NSWindowController?
   var preferenceWindowController: PreferenceWindowController!
   let keyEvent = KeyEvent()
+  var permissionsController: PermissionsController?
 
   func applicationDidFinishLaunching(_ aNotification: Notification) {
     // Insert code here to initialize your application
@@ -130,10 +131,21 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     menu.addItem(withTitle: "Quit", action: #selector(AppDelegate.quit(_:)), keyEquivalent: "")
 
     keyEvent.start()
+
+    let permissionsController = PermissionsController(
+      environment: .live(),
+      presenter: PermissionAlertPresenter(),
+      startWatching: { [weak self] in self?.keyEvent.startWatching() ?? false }
+    )
+    self.permissionsController = permissionsController
+    keyEvent.onEventReceived = { [weak permissionsController] in
+      permissionsController?.recordEventReceived()
+    }
+    permissionsController.start()
   }
 
   func applicationWillTerminate(_ aNotification: Notification) {
-    // Insert code here to tear down your application
+    permissionsController?.stop()
   }
 
   func applicationDidResignActive(_ notification: Notification) {
@@ -164,7 +176,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     preferenceWindowController.showAndActivate(self)
   }
   @IBAction func showPermissions(_ sender: Any?) {
-    keyEvent.showPermissionGuide(force: true)
+    permissionsController?.showPermissionGuide(force: true)
   }
 
   @IBAction func launch(_ sender: NSButton) {

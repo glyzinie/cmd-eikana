@@ -26,10 +26,7 @@ class KeyEvent: NSObject {
   private var runLoopSource: CFRunLoopSource?
   private var globalMouseMonitor: Any?
   private var localMouseMonitor: Any?
-  private var permissionTimer: Timer?
-  private var trustedAtLaunch = false
-  private var hasHeardEvent = false
-  private var permissionGuideShown = false
+  var onEventReceived: (() -> Void)?
 
   override init() {
     super.init()
@@ -41,138 +38,6 @@ class KeyEvent: NSObject {
       selector: #selector(KeyEvent.setActiveApp(_:)),
       name: NSWorkspace.didActivateApplicationNotification,
       object: nil)
-
-    trustedAtLaunch = AXIsProcessTrusted()
-    requestPermissions()
-
-    let status = permissionStatus()
-    if #available(macOS 27.3, *), status != .granted {
-      showPermissionGuide()
-    }
-
-    if status == .granted {
-      if !watch() {
-        schedulePermissionTimer()
-      }
-    } else {
-      if status == .limited || status == .pending {
-        _ = watch()
-      }
-      schedulePermissionTimer()
-    }
-  }
-
-  private func requestPermissions() {
-    if !CGPreflightListenEventAccess() {
-      _ = CGRequestListenEventAccess()
-    }
-
-    if #available(macOS 27.3, *) {
-      if !CGPreflightPostEventAccess() {
-        _ = CGRequestPostEventAccess()
-      }
-      let promptKey = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-      let options: [String: Any] = [
-        promptKey: true,
-        kAXTrustedCheckOptionTargetBundleIdentifier as String:
-          kAXTrustedCheckTargetAllApplications as String,
-      ]
-      _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
-    } else {
-      let options: CFDictionary = ["AXTrustedCheckOptionPrompt": true] as NSDictionary
-      _ = AXIsProcessTrustedWithOptions(options)
-    }
-  }
-
-  private var usesSplitPermissions: Bool {
-    if #available(macOS 27.3, *) {
-      return true
-    }
-    return false
-  }
-
-  func permissionStatus() -> KeyEventPermissionStatus {
-    resolveKeyEventPermissionStatus(
-      splitPermissions: usesSplitPermissions,
-      axTrusted: AXIsProcessTrusted(),
-      listenEventAccess: CGPreflightListenEventAccess(),
-      postEventAccess: CGPreflightPostEventAccess(),
-      heardEvent: hasHeardEvent,
-      trustedAtLaunch: trustedAtLaunch)
-  }
-
-  private func schedulePermissionTimer() {
-    guard permissionTimer == nil else { return }
-    permissionTimer = Timer.scheduledTimer(
-      timeInterval: 1.0,
-      target: self,
-      selector: #selector(KeyEvent.checkPermission(_:)),
-      userInfo: nil,
-      repeats: true)
-  }
-
-  @objc func checkPermission(_ timer: Timer) {
-    let status = permissionStatus()
-    switch status {
-    case .granted:
-      if watch() {
-        timer.invalidate()
-        permissionTimer = nil
-      }
-    case .limited, .pending:
-      // Choose Apps でも AXIsProcessTrusted は true になるため、
-      // タップを作って実際にイベントが届くかでフルコントロールを判定する。
-      if AXIsProcessTrusted() && eventTap == nil {
-        _ = watch()
-      }
-    case .notGranted:
-      break
-    }
-  }
-
-  func showPermissionGuide(force: Bool = false) {
-    let status = permissionStatus()
-    if !force && permissionGuideShown {
-      return
-    }
-    permissionGuideShown = true
-
-    let alert = NSAlert()
-    switch status {
-    case .granted:
-      alert.messageText = NSLocalizedString(
-        "permission.granted.title", comment: "Granted permission alert title")
-      alert.informativeText = NSLocalizedString(
-        "permission.granted.informative", comment: "Granted permission alert body")
-      alert.addButton(withTitle: NSLocalizedString("permission.ok", comment: "OK button"))
-      NSApp.activate(ignoringOtherApps: true)
-      alert.runModal()
-      return
-    case .notGranted:
-      alert.messageText = NSLocalizedString(
-        "permission.notGranted.title", comment: "Permission required alert title")
-      alert.informativeText = NSLocalizedString(
-        "permission.notGranted.informative", comment: "Permission required alert body")
-    case .limited:
-      alert.messageText = NSLocalizedString(
-        "permission.limited.title", comment: "Limited permission alert title")
-      alert.informativeText = NSLocalizedString(
-        "permission.limited.informative", comment: "Limited permission alert body")
-    case .pending:
-      alert.messageText = NSLocalizedString(
-        "permission.pending.title", comment: "Pending permission alert title")
-      alert.informativeText = NSLocalizedString(
-        "permission.pending.informative", comment: "Pending permission alert body")
-    }
-    alert.addButton(
-      withTitle: NSLocalizedString(
-        "permission.openSettings", comment: "Open System Settings button"))
-    alert.addButton(withTitle: NSLocalizedString("permission.later", comment: "Later button"))
-
-    NSApp.activate(ignoringOtherApps: true)
-    if alert.runModal() == .alertFirstButtonReturn {
-      PermissionSettingsOpener.open()
-    }
   }
 
   @objc func setActiveApp(_ notification: NSNotification) {
@@ -198,7 +63,7 @@ class KeyEvent: NSObject {
   }
 
   @discardableResult
-  func watch() -> Bool {
+  func startWatching() -> Bool {
     guard eventTap == nil else { return true }
 
     // マウスのドラッグバグ回避のため、NSEventとCGEventを併用
@@ -279,7 +144,6 @@ class KeyEvent: NSObject {
     }
 
     self.eventTap = eventTap
-    hasHeardEvent = false
     runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, eventTap, 0)
 
     CFRunLoopAddSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
@@ -297,9 +161,7 @@ class KeyEvent: NSObject {
       return Unmanaged.passUnretained(event)
     }
 
-    if !hasHeardEvent {
-      hasHeardEvent = true
-    }
+    onEventReceived?()
 
     if isExclusionApp {
       return Unmanaged.passUnretained(event)
