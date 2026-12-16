@@ -70,6 +70,23 @@ struct MappingStoreTests {
     #expect(restored.isEnabled(at: 2))
   }
 
+  @Test func unchangedRowsDoNotRewriteSavedMappings() {
+    // 未知のフィールドが残っていれば、不要な再保存は行われていない。
+    var row = KeyMapping(input: createShortcut(keyCode: 55), output: createShortcut(keyCode: 102))
+      .toDictionary()
+    row["extra"] = "preserved"
+    storage.defaults.set([row], forKey: "mappings")
+    let store = MappingStore(defaults: storage.defaults)
+    for operation in [KeyMapping.Operation.top, .up, .down, .bottom] {
+      #expect(store.apply(operation, at: 0) == nil)
+    }
+    store.setEnabled(true, at: 0)
+    store.setShortcut(createShortcut(keyCode: 55), at: 0, for: .input)
+    store.setShortcut(createShortcut(keyCode: 102), at: 0, for: .output)
+    let saved = storage.defaults.array(forKey: "mappings")?.first as? [String: Any]
+    #expect(saved?["extra"] as? String == "preserved")
+  }
+
   @Test func uncommittedEditsAndDetachedCellsCannotChangeStoredValues() throws {
     let store = MappingStore(defaults: storage.defaults)
     let edit = try #require(store.shortcut(at: 0, for: .input))

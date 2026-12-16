@@ -71,10 +71,17 @@ class ShortcutsController: NSViewController, NSTableViewDataSource, NSTableViewD
   }
 
   @objc private func performMenuAction(_ sender: MappingMenu) {
-    guard let operation = sender.selectedOperation else { return }
+    guard let mappings, let operation = sender.selectedOperation else { return }
     recorder?.finish()
-    mappings?.apply(operation, at: tableView.row(for: sender))
-    tableView.reloadData()
+    let row = tableView.row(for: sender)
+    guard let change = mappings.apply(operation, at: row) else { return }
+    switch change {
+    case .move(let target):
+      tableView.moveRow(at: row, to: target)
+      tableView.scrollRowToVisible(target)
+    case .remove:
+      tableView.removeRows(at: IndexSet(integer: row), withAnimation: [])
+    }
   }
 
   @IBAction func quit(_ sender: AnyObject) {
@@ -82,8 +89,11 @@ class ShortcutsController: NSViewController, NSTableViewDataSource, NSTableViewD
   }
 
   @IBAction func addRow(_ sender: AnyObject) {
+    guard let mappings else { return }
     recorder?.finish()
-    mappings?.add()
-    tableView.reloadData()
+    let row = mappings.count
+    mappings.add()
+    tableView.insertRows(at: IndexSet(integer: row), withAnimation: [])
+    tableView.scrollRowToVisible(row)
   }
 }

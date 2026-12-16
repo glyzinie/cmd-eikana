@@ -42,17 +42,21 @@ struct CmdEikanaTests {
 
   @MainActor
   @Test func mappingMenuTagsWorkWithoutLocalizedTitles() throws {
-    let expected: [[CGKeyCode]] = [
-      [2, 0, 1, 3, 4], [0, 2, 1, 3, 4], [0, 1, 3, 2, 4],
-      [0, 1, 3, 4, 2], [0, 1, 3, 4],
+    let expected: [(order: [CGKeyCode], change: KeyMapping.RowChange)] = [
+      ([2, 0, 1, 3, 4], .move(to: 0)),
+      ([0, 2, 1, 3, 4], .move(to: 1)),
+      ([0, 1, 3, 2, 4], .move(to: 3)),
+      ([0, 1, 3, 4, 2], .move(to: 4)),
+      ([0, 1, 3, 4], .remove),
     ]
-    for (offset, order) in expected.enumerated() {
+    for (offset, result) in expected.enumerated() {
       let action = try #require(MappingMenu.Operation(rawValue: offset + 1))
       var mappings = (0...4).map {
         KeyMapping(input: createShortcut(keyCode: CGKeyCode($0)), output: createShortcut())
       }
-      action.apply(to: &mappings, row: 2)
-      #expect(mappings.map(\.input.keyCode) == order)
+      let change = action.apply(to: &mappings, row: 2)
+      #expect(change == result.change)
+      #expect(mappings.map(\.input.keyCode) == result.order)
     }
     #expect(MappingMenu.Operation(rawValue: 0) == nil)
   }

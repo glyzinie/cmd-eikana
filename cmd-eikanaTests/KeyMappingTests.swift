@@ -11,16 +11,6 @@ import Testing
 
 struct KeyMappingTests {
 
-  // MARK: - Helper
-
-  func createShortcut(keyCode: UInt16 = 0, flags: UInt64 = 0) -> KeyboardShortcut {
-    KeyboardShortcut(keyCode: CGKeyCode(keyCode), flags: CGEventFlags(rawValue: flags))
-  }
-
-  func createShortcutDictionary(keyCode: Int = 0, flags: Int = 0) -> [AnyHashable: Any] {
-    ["keyCode": keyCode, "flags": flags]
-  }
-
   // MARK: - Initialization Tests
 
   @Test func initWithAllParameters() {

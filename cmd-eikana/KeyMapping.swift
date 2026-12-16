@@ -57,6 +57,21 @@ class KeyMapping: NSObject {
     case input, output
   }
 
+  subscript(field: Field) -> KeyboardShortcut {
+    get { field == .input ? input : output }
+    set {
+      switch field {
+      case .input: input = newValue
+      case .output: output = newValue
+      }
+    }
+  }
+
+  enum RowChange: Equatable {
+    case move(to: Int)
+    case remove
+  }
+
   // Main.storyboard の各項目の tag。タイトルは表示のみに使う。
   enum Operation: Int {
     case top = 1
@@ -65,8 +80,10 @@ class KeyMapping: NSObject {
     case bottom = 4
     case remove = 5
 
-    func apply(to mappings: inout [KeyMapping], row: Int) {
-      guard mappings.indices.contains(row) else { return }
+    /// 確定した変更だけをテーブルに反映できるよう、実際の移動先を返す。
+    @discardableResult
+    func apply(to mappings: inout [KeyMapping], row: Int) -> RowChange? {
+      guard mappings.indices.contains(row) else { return nil }
       let target: Int
       switch self {
       case .top: target = 0
@@ -75,10 +92,16 @@ class KeyMapping: NSObject {
       case .bottom: target = mappings.count - 1
       case .remove:
         mappings.remove(at: row)
-        return
+        return .remove
       }
-      let mapping = mappings.remove(at: row)
-      mappings.insert(mapping, at: target)
+      guard target != row else { return nil }
+      if abs(target - row) == 1 {
+        mappings.swapAt(row, target)
+      } else {
+        let mapping = mappings.remove(at: row)
+        mappings.insert(mapping, at: target)
+      }
+      return .move(to: target)
     }
   }
 }

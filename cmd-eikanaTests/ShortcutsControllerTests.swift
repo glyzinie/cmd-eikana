@@ -12,6 +12,23 @@ import Testing
 /// Storyboardのプロトタイプセルだけを置き換え、行の解決は実際のNSTableViewで確認する。
 @MainActor
 private final class ShortcutTable: NSTableView {
+  private(set) var reloads = 0
+
+  override func reloadData() {
+    reloads += 1
+    super.reloadData()
+  }
+
+  func attach(to controller: ShortcutsController) {
+    for column in ["input", "output", "enable", "mapping-menu"] {
+      addTableColumn(NSTableColumn(identifier: NSUserInterfaceItemIdentifier(column)))
+    }
+    controller.view = self
+    controller.tableView = self
+    dataSource = controller
+    delegate = controller
+  }
+
   override func makeView(withIdentifier identifier: NSUserInterfaceItemIdentifier, owner: Any?)
     -> NSView?
   {
@@ -23,8 +40,9 @@ private final class ShortcutTable: NSTableView {
       cell.addSubview(NSButton(checkboxWithTitle: "", target: nil, action: nil))
     case "mapping-menu":
       let menu = MappingMenu(frame: .zero, pullsDown: true)
-      menu.addItems(withTitles: ["…", "Remove"])
-      menu.lastItem?.tag = 5
+      menu.addItems(withTitles: ["…", "Remove", "Bottom"])
+      menu.item(at: 1)?.tag = 5
+      menu.item(at: 2)?.tag = 4
       cell.addSubview(menu)
     default:
       return nil
@@ -43,13 +61,7 @@ struct ShortcutsControllerTests {
     let applications = ApplicationList(defaults: storage.defaults)
     let shortcuts = ShortcutsController()
     let table = ShortcutTable(frame: NSRect(x: 0, y: 0, width: 400, height: 120))
-    for column in ["input", "output", "enable", "mapping-menu"] {
-      table.addTableColumn(NSTableColumn(identifier: NSUserInterfaceItemIdentifier(column)))
-    }
-    shortcuts.view = table
-    shortcuts.tableView = table
-    table.dataSource = shortcuts
-    table.delegate = shortcuts
+    table.attach(to: shortcuts)
 
     let exclusions = ExclusionAppsController()
     let general = ViewController()
@@ -102,6 +114,38 @@ struct ShortcutsControllerTests {
     #expect(mappings.shortcut(at: 0, for: .input)?.keyCode == 8)
     shortcuts.addRow(shortcuts)
     #expect(table.numberOfRows == 2)
+  }
+
+  @Test func rowChangesKeepEditorsBoundToTheirCurrentRowWithoutReloadingTheTable() throws {
+    _ = NSApplication.shared
+    let mappings = MappingStore(defaults: storage.defaults)
+    let controller = ShortcutsController()
+    let table = ShortcutTable(frame: NSRect(x: 0, y: 0, width: 400, height: 120))
+    table.attach(to: controller)
+    controller.configure(mappings: mappings, recorder: ShortcutRecorder())
+    let window = NSWindow(contentViewController: controller)
+    defer { window.orderOut(nil) }
+    let input = try #require(
+      table.view(atColumn: 0, row: 0, makeIfNecessary: true)?.subviews.first as? KeyTextField)
+    let menu = try #require(
+      table.view(atColumn: 3, row: 0, makeIfNecessary: true)?.subviews.first as? MappingMenu)
+    let reloads = table.reloads
+
+    controller.addRow(controller)
+    #expect(table.numberOfRows == 3)
+    menu.selectItem(withTag: 4)
+    menu.sendAction(menu.action, to: menu.target)
+    #expect(table.row(for: input) == 2)
+    #expect(mappings.shortcut(at: 2, for: .input)?.keyCode == 55)
+    input.onCommit?(input, createShortcut(keyCode: 8))
+    #expect(mappings.shortcut(at: 2, for: .input)?.keyCode == 8)
+    #expect(mappings.shortcut(at: 0, for: .input)?.keyCode == 54)
+
+    menu.selectItem(withTag: 5)
+    menu.sendAction(menu.action, to: menu.target)
+    #expect(table.numberOfRows == 2)
+    #expect(mappings.count == 2)
+    #expect(table.reloads == reloads)
   }
 
   @Test func recorderFollowsFocusWithoutRetainingRemovedFields() {

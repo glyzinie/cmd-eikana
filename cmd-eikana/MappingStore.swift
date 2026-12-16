@@ -32,10 +32,14 @@ final class MappingStore {
           KeyMapping(input: KeyboardShortcut(keyCode: 54), output: KeyboardShortcut(keyCode: 104)),
         ]
       }
-      defaults.set(rows.map { $0.toDictionary() }, forKey: "mappings")
+      defaults.set(Self.encode(rows), forKey: "mappings")
       if legacy != nil { defaults.removeObject(forKey: "oneShotModifiers") }
     }
     bindings = KeyBindings(rows)
+  }
+
+  private static func encode(_ rows: [KeyMapping]) -> [[AnyHashable: Any]] {
+    rows.map { $0.toDictionary() }
   }
 
   private static func decode(
@@ -55,20 +59,14 @@ final class MappingStore {
 
   func shortcut(at row: Int, for field: KeyMapping.Field) -> KeyboardShortcut? {
     guard rows.indices.contains(row) else { return nil }
-    let shortcut = field == .input ? rows[row].input : rows[row].output
     // 編集中の変更が確定前に適用されないよう、参照型の値はコピーして受け渡す。
-    return KeyboardShortcut(keyCode: shortcut.keyCode, flags: shortcut.flags)
+    return KeyboardShortcut(rows[row][field].stroke)
   }
 
   func setShortcut(_ shortcut: KeyboardShortcut, at row: Int, for field: KeyMapping.Field) {
-    guard rows.indices.contains(row) else { return }
-    let current = field == .input ? rows[row].input : rows[row].output
-    guard current.keyCode != shortcut.keyCode || current.flags != shortcut.flags else { return }
-    let value = KeyboardShortcut(keyCode: shortcut.keyCode, flags: shortcut.flags)
-    switch field {
-    case .input: rows[row].input = value
-    case .output: rows[row].output = value
-    }
+    let stroke = shortcut.stroke
+    guard rows.indices.contains(row), rows[row][field].stroke != stroke else { return }
+    rows[row][field] = KeyboardShortcut(stroke)
     save()
   }
 
@@ -83,14 +81,15 @@ final class MappingStore {
     save()
   }
 
-  func apply(_ operation: KeyMapping.Operation, at row: Int) {
-    guard rows.indices.contains(row) else { return }
-    operation.apply(to: &rows, row: row)
+  @discardableResult
+  func apply(_ operation: KeyMapping.Operation, at row: Int) -> KeyMapping.RowChange? {
+    guard let change = operation.apply(to: &rows, row: row) else { return nil }
     save()
+    return change
   }
 
   private func save() {
     bindings = KeyBindings(rows)
-    defaults.set(rows.map { $0.toDictionary() }, forKey: "mappings")
+    defaults.set(Self.encode(rows), forKey: "mappings")
   }
 }
